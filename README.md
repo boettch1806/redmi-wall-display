@@ -1,15 +1,95 @@
 # Redmi Wall Display
 
-A React/Vite wall dashboard for Home Assistant, optimized for a landscape tablet.
+Always-on landscape dashboard for a Redmi Pad. The live site is:
+
+**https://boettch1806.github.io/redmi-wall-display/**
+
+The UI is German (de-CH). It shows a clock, weather, Hue lights, Hue scenes, and a Sonos footer. The browser talks to Home Assistant with [`home-assistant-js-websocket`](https://github.com/home-assistant/home-assistant-js-websocket). The Home Assistant URL and a long-lived access token are entered in the app and stored in `localStorage` on that device. They are not part of this repository and must not be committed.
+
+## Create a long-lived access token
+
+1. In Home Assistant, open your profile (your name, bottom left).
+2. Open the **Security** tab, then **Long-lived access tokens**, and create a token.
+3. Name it something like `Redmi Wall Display`.
+4. Copy the token immediately. Home Assistant shows it only once.
+5. In the dashboard, open the settings (gear icon) and paste the Home Assistant **HTTPS URL** and the token. Choose **Speichern & Verbinden**.
+
+Typing in the form does not reconnect. The socket is opened only after you save.
+
+Use a dedicated user that is not an administrator (below). An owner token stored in a browser can control the whole house.
+
+## Where to host it
+
+The token lives in `localStorage` on whatever origin serves the page. Any script on that origin can read it. The GitHub Pages site is public, so a token saved there is exposed to that origin: this site's JavaScript, and any script injection on it. Prefer hosting the dashboard on Home Assistant itself, and prefer a limited user either way.
+
+### Recommended: serve it from Home Assistant
+
+Same origin as Home Assistant. No CORS entry is required, and the token never sits on `github.io`.
+
+1. `npm run build`
+2. Copy the contents of `dist/` to `/config/www/wall/` on the Home Assistant host. That folder is served at `/local/wall/`.
+3. Open `https://<your-home-assistant>/local/wall/` on the tablet and enter the URL and token there.
+
+A sidebar panel can point at the same files:
+
+```yaml
+panel_iframe:
+  wall_display:
+    title: Wall Display
+    url: /local/wall/index.html
+    require_admin: false
+```
+
+### Recommended: a dedicated limited user
+
+1. Settings → People → Add person. Do not make them an administrator.
+2. Create the long-lived access token while signed in as that user (or from that user's profile).
+3. Only the entities that user can see appear on the dashboard. A leaked token cannot administer Home Assistant.
+
+Room chips come from the area, device, and entity registries. A restricted user who cannot call those websocket commands still gets lights and Sonos; room chips then fall back to the first word of the light name, and Sonos filtering uses player attributes only.
+
+### GitHub Pages
+
+The deployed site is https://boettch1806.github.io/redmi-wall-display/
+
+The page origin and the Home Assistant origin differ, so Home Assistant must allow the browser to open the websocket. Add this to `configuration.yaml` and restart Home Assistant:
+
+```yaml
+http:
+  cors_allowed_origins:
+    - https://boettch1806.github.io
+```
+
+The value is the origin only, with no path. Nabu Casa URLs (`https://….ui.nabu.casa`) work as the Home Assistant URL in the settings form; the CORS entry is still set on your instance. A page served over HTTPS cannot connect to an `http://` Home Assistant URL except on localhost.
+
+The production build sends a Content-Security-Policy that limits scripts to this origin. That does not make a public `github.io` origin a safe place for an administrator token.
+
+## What the dashboard shows
+
+- **Lights.** Room chips use Home Assistant areas. Hue room or zone lights (for example `light.wohnzimmer`) are the card in "Alle Räume". Opening that room shows the bulbs instead, so the room group and the bulbs are not on screen together. **Alle Lichter ausschalten** turns off the lights in the current view, not every light in Home Assistant.
+- **Scenes.** Nothing is sliced to an arbitrary first six. Pin favourites with the star; they stay in the sidebar (this browser only) and **Alle Szenen** lists the rest grouped by area.
+- **Sonos.** A player counts as Sonos when `group_members` is a non-empty list, or when the entity/device registry says the platform is Sonos. Music Assistant copies of the same speaker are hidden. Players with an empty `group_members` list (Music Assistant wrappers of a HomePod, a Samsung Frame, a set-top box, and similar) are not shown.
+- **Connection.** The first attempt is retried with backoff (1s, 2s, 4s, … capped at 30s). The status reads **Verbinde…**, **Verbinde erneut…**, **Home Assistant Live**, or **Getrennt**, and a failed attempt shows the error on the main screen. Coming back online, or bringing the page to the foreground, triggers another attempt.
+- **Screen.** The UI dims after three idle minutes, or after 45 seconds between 22:00 and 06:00. The first tap wakes it and does not press a control. The clock shifts by a pixel or two through the hour to reduce burn-in. The clock itself updates once a minute and does not redraw the rest of the page. Brightness and volume are sent when you release the slider.
+
+## Kiosk mode on the Redmi Pad
+
+The tablet is meant to stay on.
+
+- **Fully Kiosk Browser** (Android) fits this well. Set the start URL to the dashboard, turn on fullscreen, keep the screen on, and start on boot. Fully can reload after errors; this app also reconnects when the tab becomes visible and when the network returns.
+- Pinch-zoom is allowed. The page does not set `user-scalable=no`.
+- Add the page to the home screen. The manifest supplies icons, and the production build registers a service worker that caches the app shell. A reload while the tablet is offline still opens the dashboard. Live states still need Home Assistant.
+- The in-app night dim is for an always-on panel. Fully's own screensaver or screen-off is a better way to spare the panel overnight if you do not need the clock visible.
 
 ## Development
 
 ```bash
 npm install
+npm test
 npm run dev
 ```
 
-Open the app, select the settings button, and enter the Home Assistant HTTPS URL and a long-lived access token.
+Open the app, choose the gear icon, and enter the Home Assistant HTTPS URL and a long-lived access token.
 
 ## Build
 
@@ -18,4 +98,4 @@ npm run build
 npm run preview
 ```
 
-The production build is written to `dist/`. Deployment to GitHub Pages is configured in `.github/workflows/deploy.yml`.
+The production build is written to `dist/`. `vite.config.js` keeps `base: './'` so the GitHub Pages project site can load its assets. Deployment is `.github/workflows/deploy.yml` (`npm test`, then `npm run build`, then deploy the `dist/` artifact).
