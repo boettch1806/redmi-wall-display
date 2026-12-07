@@ -1,0 +1,9 @@
+{
+  "name": "Smart Home Wall Display",
+  "short_name": "Home Display",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#090a0f",
+  "theme_color": "#090a0f"
+}
