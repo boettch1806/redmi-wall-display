@@ -19,6 +19,7 @@ import {
   sceneSignature,
   weatherSignature,
 } from '../lib/model.js';
+import { buildVacuum, vacuumSignature } from '../lib/vacuum.js';
 import { EMPTY_REGISTRY, loadRegistrySnapshot } from '../lib/registries.js';
 
 function demoBundle() {
@@ -44,6 +45,7 @@ export function useHomeAssistant(haUrl, haToken) {
   const [weather, setWeather] = useState(demo ? demo.model.weather : null);
   const [alarm, setAlarm] = useState(demo ? demo.model.alarm : null);
   const [climate, setClimate] = useState(demo ? demo.model.climate : () => readClimate({}));
+  const [vacuum, setVacuum] = useState(demo ? demo.model.vacuum : () => buildVacuum({}));
 
   const connRef = useRef(null);
   const entitiesRef = useRef(demo ? demo.entities : {});
@@ -57,11 +59,15 @@ export function useHomeAssistant(haUrl, haToken) {
     setWeather(next.weather);
     setAlarm(next.alarm);
     setClimate(next.climate);
+    setVacuum(next.vacuum);
   }, []);
 
   if (demo && !invokeRef.current) {
-    invokeRef.current = (domain, service) => {
-      if (!demo.reject) applyDemoService(entitiesRef.current, domain, service);
+    invokeRef.current = (domain, service, data) => {
+      if (!demo.reject) {
+        if (domain === 'alarm_control_panel') applyDemoService(entitiesRef.current, domain, service);
+        else applyDemoService(entitiesRef.current, domain, service, data);
+      }
       publishModel(buildDashboardModel(entitiesRef.current, EMPTY_REGISTRY));
       if (!demo.reject && domain === 'alarm_control_panel' && service.startsWith('alarm_arm_')) {
         setTimeout(() => {
@@ -75,15 +81,15 @@ export function useHomeAssistant(haUrl, haToken) {
 
   const readEntity = useCallback((entityId) => entitiesRef.current[entityId] || null, []);
 
-  const invoke = useCallback((domain, service, data) => {
+  const invoke = useCallback((domain, service, data, target) => {
     const fn = invokeRef.current;
     if (!fn) return Promise.reject(Object.assign(new Error('offline'), { code: 'offline' }));
-    return fn(domain, service, data);
+    return fn(domain, service, data, target);
   }, []);
 
   const call = useCallback(
-    (domain, service, data) => {
-      invoke(domain, service, data).catch((err) => {
+    (domain, service, data, target) => {
+      invoke(domain, service, data, target).catch((err) => {
         const code = typeof err === 'number' ? err : err?.code;
         if (code === 3 || code === 'offline') return;
       });
@@ -103,6 +109,7 @@ export function useHomeAssistant(haUrl, haToken) {
       setWeather(null);
       setAlarm(null);
       setClimate(readClimate({}));
+      setVacuum(buildVacuum({}));
       connRef.current = null;
       entitiesRef.current = {};
       registryRef.current = EMPTY_REGISTRY;
@@ -117,14 +124,14 @@ export function useHomeAssistant(haUrl, haToken) {
     let attempt = 0;
     let connecting = false;
     let loadGen = 0;
-    const signatures = { board: '', sonos: '', scenes: '', weather: '', alarm: '', climate: '' };
+    const signatures = { board: '', sonos: '', scenes: '', weather: '', alarm: '', climate: '', vacuum: '' };
 
-    invokeRef.current = (domain, service, data) => {
+    invokeRef.current = (domain, service, data, target) => {
       const connection = connRef.current;
       if (!connection?.connected) {
         return Promise.reject(Object.assign(new Error('offline'), { code: 'offline' }));
       }
-      return callService(connection, domain, service, data).catch((err) => {
+      return callService(connection, domain, service, data, target).catch((err) => {
         const code = typeof err === 'number' ? err : err?.code;
         // Domain and service only. `data` can contain an alarm code and must not be logged.
         if (code !== 3) console.error('Dienstaufruf fehlgeschlagen', domain, service);
@@ -164,6 +171,11 @@ export function useHomeAssistant(haUrl, haToken) {
       if (nextClimate !== signatures.climate) {
         signatures.climate = nextClimate;
         setClimate(next.climate);
+      }
+      const nextVacuum = vacuumSignature(next.vacuum);
+      if (nextVacuum !== signatures.vacuum) {
+        signatures.vacuum = nextVacuum;
+        setVacuum(next.vacuum);
       }
     };
 
@@ -326,5 +338,5 @@ export function useHomeAssistant(haUrl, haToken) {
     };
   }, [haUrl, haToken]);
 
-  return { status, errorMsg, board, sonos, scenes, weather, alarm, climate, call, invoke, readEntity };
+  return { status, errorMsg, board, sonos, scenes, weather, alarm, climate, vacuum, call, invoke, readEntity };
 }

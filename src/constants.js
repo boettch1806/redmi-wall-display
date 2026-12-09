@@ -25,6 +25,35 @@ export const COLOR_PRESETS = [
   { name: 'Lavendel', rgb: [168, 85, 247], hex: '#a855f7' },
 ];
 
+export const VACUUM_ENTITY_ID = 'vacuum.matrix10_ultra';
+
+export const VACUUM_SENSORS = {
+  battery: 'sensor.matrix10_ultra_battery_level',
+  status: 'sensor.matrix10_ultra_status',
+  currentRoom: 'sensor.matrix10_ultra_current_room',
+  error: 'sensor.matrix10_ultra_error',
+  maintenance: 'binary_sensor.matrix10_ultra_maintenance',
+};
+
+// Used when the vacuum `rooms` attribute is missing. Ids are Dreame segment ids.
+export const VACUUM_ROOMS = [
+  { id: 1, name: 'Bad 2' },
+  { id: 2, name: 'Schlafzimmer' },
+  { id: 3, name: 'Bad' },
+  { id: 4, name: 'Kinderzimmer' },
+  { id: 5, name: 'Büro' },
+  { id: 6, name: 'Flur' },
+  { id: 8, name: 'Flur 2' },
+  { id: 9, name: 'Wohnzimmer' },
+  { id: 11, name: 'Küche' },
+];
+
+// Labels are fallbacks. The button entity's `name` attribute wins when Home Assistant sends one.
+export const VACUUM_SHORTCUTS = [
+  { entityId: 'button.matrix10_ultra_shortcut_1', label: 'Wischen nach dem Saugen' },
+  { entityId: 'button.matrix10_ultra_shortcut_2', label: 'Home Office' },
+];
+
 export const QUICK_SCENE_LIMIT = 6;
 
 export function readStoredConfig() {
