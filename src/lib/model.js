@@ -1,3 +1,5 @@
+import { ALARM_ENTITY_ID } from '../constants.js';
+import { readClimate } from './climate.js';
 import { buildLightBoard, EMPTY_BOARD } from './lights.js';
 import { selectSonosPlayers } from './sonos.js';
 import { annotateScenes } from './scenes.js';
@@ -50,6 +52,35 @@ export function weatherSignature(entity) {
   return entity ? fingerprintEntity(entity) : '';
 }
 
+export function alarmSignature(entity) {
+  if (!entity) return '';
+  const attributes = entity.attributes || {};
+  return [
+    entity.state || '',
+    attributes.supported_features ?? '',
+    attributes.code_format || '',
+    attributes.code_arm_required ? '1' : '0',
+    attributes.delay ?? '',
+    attributes.friendly_name || '',
+  ].join('\u001f');
+}
+
+export function climateSignature(places) {
+  return (places || [])
+    .map((place) =>
+      [
+        place.id,
+        place.label,
+        place.temperatureText ?? '',
+        place.humidityText ?? '',
+        place.temperatureUnavailable ? '1' : '0',
+        place.humidityUnavailable ? '1' : '0',
+        place.unit || '',
+      ].join('\u001f')
+    )
+    .join('\u001e');
+}
+
 export function buildDashboardModel(entityMap, registry = EMPTY_REGISTRY) {
   const lights = [];
   const players = [];
@@ -75,6 +106,8 @@ export function buildDashboardModel(entityMap, registry = EMPTY_REGISTRY) {
     sonos: selectSonosPlayers(players, registry),
     scenes: annotateScenes(scenes, registry),
     weather: weather || fallbackWeather,
+    alarm: entityMap?.[ALARM_ENTITY_ID] || null,
+    climate: readClimate(entityMap),
   };
 }
 

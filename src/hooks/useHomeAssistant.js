@@ -6,40 +6,88 @@ import {
   subscribeEntities,
 } from 'home-assistant-js-websocket';
 import { retryDelayMs } from '../lib/backoff.js';
+import { readClimate } from '../lib/climate.js';
+import { applyDemoService, demoAlarmState, demoEntities, demoRejects, isDemoMode } from '../lib/demo.js';
 import { describeHaError } from '../lib/haError.js';
 import { EMPTY_BOARD } from '../lib/lights.js';
 import {
+  alarmSignature,
   boardSignature,
   buildDashboardModel,
+  climateSignature,
   listSignature,
   sceneSignature,
   weatherSignature,
 } from '../lib/model.js';
 import { EMPTY_REGISTRY, loadRegistrySnapshot } from '../lib/registries.js';
 
+function demoBundle() {
+  const search = typeof window === 'undefined' ? '' : window.location.search || '';
+  const entities = demoEntities(demoAlarmState(search));
+  return { entities, model: buildDashboardModel(entities, EMPTY_REGISTRY), reject: demoRejects(search) };
+}
+
 export function useHomeAssistant(haUrl, haToken) {
-  const [status, setStatus] = useState(haUrl && haToken ? 'connecting' : 'disconnected');
+  const demoRef = useRef(undefined);
+  if (demoRef.current === undefined) {
+    demoRef.current = isDemoMode() ? demoBundle() : null;
+  }
+  const demo = demoRef.current;
+
+  const [status, setStatus] = useState(
+    demo ? 'preview' : haUrl && haToken ? 'connecting' : 'disconnected'
+  );
   const [errorMsg, setErrorMsg] = useState('');
-  const [board, setBoard] = useState(EMPTY_BOARD);
-  const [sonos, setSonos] = useState([]);
-  const [scenes, setScenes] = useState([]);
-  const [weather, setWeather] = useState(null);
+  const [board, setBoard] = useState(demo ? demo.model.board : EMPTY_BOARD);
+  const [sonos, setSonos] = useState(demo ? demo.model.sonos : []);
+  const [scenes, setScenes] = useState(demo ? demo.model.scenes : []);
+  const [weather, setWeather] = useState(demo ? demo.model.weather : null);
+  const [alarm, setAlarm] = useState(demo ? demo.model.alarm : null);
+  const [climate, setClimate] = useState(demo ? demo.model.climate : () => readClimate({}));
 
   const connRef = useRef(null);
-  const entitiesRef = useRef({});
+  const entitiesRef = useRef(demo ? demo.entities : {});
   const registryRef = useRef(EMPTY_REGISTRY);
+  const invokeRef = useRef(null);
 
-  const call = useCallback((domain, service, data) => {
-    const conn = connRef.current;
-    if (!conn?.connected) return;
-    callService(conn, domain, service, data).catch((err) => {
-      const code = typeof err === 'number' ? err : err?.code;
-      if (code === 3) return;
-      console.error('Dienstaufruf fehlgeschlagen', domain, service);
-    });
+  const publishModel = useCallback((next) => {
+    setBoard(next.board);
+    setSonos(next.sonos);
+    setScenes(next.scenes);
+    setWeather(next.weather);
+    setAlarm(next.alarm);
+    setClimate(next.climate);
   }, []);
 
+  if (demo && !invokeRef.current) {
+    invokeRef.current = (domain, service) => {
+      if (!demo.reject) applyDemoService(entitiesRef.current, domain, service);
+      publishModel(buildDashboardModel(entitiesRef.current, EMPTY_REGISTRY));
+      return Promise.resolve();
+    };
+  }
+
+  const readEntity = useCallback((entityId) => entitiesRef.current[entityId] || null, []);
+
+  const invoke = useCallback((domain, service, data) => {
+    const fn = invokeRef.current;
+    if (!fn) return Promise.reject(Object.assign(new Error('offline'), { code: 'offline' }));
+    return fn(domain, service, data);
+  }, []);
+
+  const call = useCallback(
+    (domain, service, data) => {
+      invoke(domain, service, data).catch((err) => {
+        const code = typeof err === 'number' ? err : err?.code;
+        if (code === 3 || code === 'offline') return;
+      });
+    },
+    [invoke]
+  );
+
   useEffect(() => {
+    if (isDemoMode()) return undefined;
+
     if (!haUrl || !haToken) {
       setStatus('disconnected');
       setErrorMsg('');
@@ -47,9 +95,12 @@ export function useHomeAssistant(haUrl, haToken) {
       setSonos([]);
       setScenes([]);
       setWeather(null);
+      setAlarm(null);
+      setClimate(readClimate({}));
       connRef.current = null;
       entitiesRef.current = {};
       registryRef.current = EMPTY_REGISTRY;
+      invokeRef.current = null;
       return undefined;
     }
 
@@ -60,7 +111,20 @@ export function useHomeAssistant(haUrl, haToken) {
     let attempt = 0;
     let connecting = false;
     let loadGen = 0;
-    const signatures = { board: '', sonos: '', scenes: '', weather: '' };
+    const signatures = { board: '', sonos: '', scenes: '', weather: '', alarm: '', climate: '' };
+
+    invokeRef.current = (domain, service, data) => {
+      const connection = connRef.current;
+      if (!connection?.connected) {
+        return Promise.reject(Object.assign(new Error('offline'), { code: 'offline' }));
+      }
+      return callService(connection, domain, service, data).catch((err) => {
+        const code = typeof err === 'number' ? err : err?.code;
+        // Domain and service only. `data` can contain an alarm code and must not be logged.
+        if (code !== 3) console.error('Dienstaufruf fehlgeschlagen', domain, service);
+        return Promise.reject(err);
+      });
+    };
 
     const publish = () => {
       if (!alive) return;
@@ -84,6 +148,16 @@ export function useHomeAssistant(haUrl, haToken) {
       if (nextWeather !== signatures.weather) {
         signatures.weather = nextWeather;
         setWeather(next.weather);
+      }
+      const nextAlarm = alarmSignature(next.alarm);
+      const nextClimate = climateSignature(next.climate);
+      if (nextAlarm !== signatures.alarm) {
+        signatures.alarm = nextAlarm;
+        setAlarm(next.alarm);
+      }
+      if (nextClimate !== signatures.climate) {
+        signatures.climate = nextClimate;
+        setClimate(next.climate);
       }
     };
 
@@ -241,9 +315,10 @@ export function useHomeAssistant(haUrl, haToken) {
       if (retryTimer) clearTimeout(retryTimer);
       window.removeEventListener('online', onOnline);
       document.removeEventListener('visibilitychange', onVisible);
+      invokeRef.current = null;
       closeConn();
     };
   }, [haUrl, haToken]);
 
-  return { status, errorMsg, board, sonos, scenes, weather, call };
+  return { status, errorMsg, board, sonos, scenes, weather, alarm, climate, call, invoke, readEntity };
 }
