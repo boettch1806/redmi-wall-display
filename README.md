@@ -66,6 +66,8 @@ The production build sends a Content-Security-Policy that limits scripts to this
 
 ## What the dashboard shows
 
+- **Alarm.** `alarm_control_panel.alarmo` (see `ALARM_ENTITY_ID`) shows Unscharf, Scharfschaltung (Ausgangslauf), Abwesend, Zuhause, Nacht, Eintritt, and Alarm. Arming and disarming ask for the numeric code on a keypad. The code is not saved, not written to `localStorage`, and not put in the URL. The display shows dots instead of digits, and the value is dropped after the service call. A wrong disarm is easy to miss because Home Assistant can accept the call and leave the alarm armed, so the tile checks that the state actually changed.
+- **Climate.** Two Aqara temperature and humidity pairs, labelled **Innen** and **Aussen**. The names live in `CLIMATE_PLACES` in `src/constants.js`, so they can be changed to room names without touching the layout. Temperature is shown to one decimal; missing or `unavailable` / `unknown` values render as an em dash.
 - **Lights.** Room chips use Home Assistant areas. Hue room or zone lights (for example `light.wohnzimmer`) are the card in "Alle Räume". Opening that room shows the bulbs instead, so the room group and the bulbs are not on screen together. **Alle Lichter ausschalten** turns off the lights in the current view, not every light in Home Assistant.
 - **Scenes.** Nothing is sliced to an arbitrary first six. Pin favourites with the star; they stay in the sidebar (this browser only) and **Alle Szenen** lists the rest grouped by area.
 - **Sonos.** A player counts as Sonos when `group_members` is a non-empty list, or when the entity/device registry says the platform is Sonos. Music Assistant copies of the same speaker are hidden. Players with an empty `group_members` list (Music Assistant wrappers of a HomePod, a Samsung Frame, a set-top box, and similar) are not shown.
@@ -90,6 +92,8 @@ npm run dev
 ```
 
 Open the app, choose the gear icon, and enter the Home Assistant HTTPS URL and a long-lived access token.
+
+`npm run dev` and then `?demo=1` shows sample lights, weather, alarm, and climate states without connecting to Home Assistant. The preview does not contain an alarm code. It is compiled out of the production build.
 
 ## Build
 

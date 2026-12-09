@@ -5,11 +5,12 @@ const COPY = {
   connecting: { label: 'Verbinde…', tone: 'text-amber-200', icon: 'text-amber-300' },
   reconnecting: { label: 'Verbinde erneut…', tone: 'text-amber-200', icon: 'text-amber-300' },
   disconnected: { label: 'Getrennt', tone: 'text-rose-300', icon: 'text-rose-400' },
+  preview: { label: 'Vorschau', tone: 'text-sky-200', icon: 'text-sky-300' },
 };
 
 export function StatusBadge({ status }) {
   const view = COPY[status] || COPY.disconnected;
-  const online = status === 'connected' || status === 'connecting' || status === 'reconnecting';
+  const online = status === 'connected' || status === 'connecting' || status === 'reconnecting' || status === 'preview';
   const Icon = online ? Wifi : WifiOff;
   return (
     <div

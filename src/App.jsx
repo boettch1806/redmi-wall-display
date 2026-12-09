@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Power, Settings } from 'lucide-react';
 import { QUICK_SCENE_LIMIT, readStoredConfig } from './constants.js';
+import { AlarmTile } from './components/AlarmTile.jsx';
+import { ClimateCard } from './components/ClimateCard.jsx';
 import { Clock } from './components/Clock.jsx';
 import { ColorModal } from './components/ColorModal.jsx';
 import { GroupDrawer } from './components/GroupDrawer.jsx';
@@ -12,6 +14,7 @@ import { SonosFooter } from './components/SonosFooter.jsx';
 import { StatusBadge } from './components/StatusBadge.jsx';
 import { WeatherCard } from './components/WeatherCard.jsx';
 import { useHomeAssistant } from './hooks/useHomeAssistant.js';
+import { isDemoMode } from './lib/demo.js';
 import { useIdleDim } from './hooks/useIdleDim.js';
 import { usePinnedScenes } from './hooks/usePinnedScenes.js';
 import { findLight, shownLightIds } from './lib/lights.js';
@@ -21,14 +24,15 @@ export default function App() {
   const stored = useMemo(() => readStoredConfig(), []);
   const [haUrl, setHaUrl] = useState(stored.url);
   const [haToken, setHaToken] = useState(stored.token);
-  const [showSettings, setShowSettings] = useState(!stored.url);
+  const [showSettings, setShowSettings] = useState(!stored.url && !isDemoMode());
   const [selectedRoom, setSelectedRoom] = useState('ALL');
   const [colorId, setColorId] = useState(null);
   const [activeSonosId, setActiveSonosId] = useState(null);
   const [showGroup, setShowGroup] = useState(false);
   const [showScenes, setShowScenes] = useState(false);
 
-  const { status, errorMsg, board, sonos, scenes, weather, call } = useHomeAssistant(haUrl, haToken);
+  const { status, errorMsg, board, sonos, scenes, weather, alarm, climate, call, invoke, readEntity } =
+    useHomeAssistant(haUrl, haToken);
   const { dimmed, night, guard, wake } = useIdleDim();
   const { pins, toggle: togglePin } = usePinnedScenes();
 
@@ -187,6 +191,19 @@ export default function App() {
           </aside>
 
           <main className="flex-1 bg-white/[0.03] border border-white/10 rounded-3xl p-5 flex flex-col min-h-0 min-w-0">
+            <div className="shrink-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1.3fr)_minmax(22rem,26rem)] gap-4 mb-4">
+              <AlarmTile
+                entity={alarm}
+                invoke={invoke}
+                readEntity={readEntity}
+                canCall={status === 'connected' || status === 'preview'}
+              />
+              <div className="grid grid-cols-2 gap-4 min-w-0">
+                {climate.map((place) => (
+                  <ClimateCard key={place.id} place={place} />
+                ))}
+              </div>
+            </div>
             <div className="flex items-center justify-between mb-4 shrink-0 gap-4">
               <div>
                 <h1 className="text-3xl font-semibold tracking-tight">Beleuchtung</h1>

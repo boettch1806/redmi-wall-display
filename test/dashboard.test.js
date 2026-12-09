@@ -1,7 +1,22 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { ALARM_ENTITY_ID, CLIMATE_PLACES } from '../src/constants.js';
+import {
+  alarmActions,
+  alarmCommandSettled,
+  alarmFeatureSet,
+  alarmFeedback,
+  alarmStateView,
+  codeRequired,
+  confirmAlarmCommand,
+  createCodeBuffer,
+  maskCode,
+} from '../src/lib/alarm.js';
 import { retryDelayMs } from '../src/lib/backoff.js';
+import { formatHumidity, formatTemperature, readClimate } from '../src/lib/climate.js';
 import { resolveMediaUrl } from '../src/lib/coverArt.js';
+import { applyDemoService, demoAlarmState, demoEntities, demoRejects, demoRequested } from '../src/lib/demo.js';
 import { describeHaError } from '../src/lib/haError.js';
 import { idleDelayMs, isNightHour } from '../src/lib/idle.js';
 import { buildLightBoard, shownLightIds } from '../src/lib/lights.js';
@@ -320,4 +335,259 @@ test('scenes are all kept, grouped, and pins keep their order', () => {
     pinned.map((scene) => scene.entity.entity_id),
     ['scene.extra_3', 'scene.kochen']
   );
+});
+
+test('supported_features 27 is home, away, trigger, and custom bypass', () => {
+  const features = alarmFeatureSet(27);
+  assert.equal(features.armHome, true);
+  assert.equal(features.armAway, true);
+  assert.equal(features.armNight, false);
+  assert.equal(features.trigger, true);
+  assert.equal(features.armCustomBypass, true);
+  assert.equal(features.armVacation, false);
+  assert.deepEqual(
+    alarmActions(27).map((action) => action.id),
+    ['away', 'home', 'disarm']
+  );
+  assert.deepEqual(
+    alarmActions(27 | 4).map((action) => action.id),
+    ['away', 'home', 'night', 'disarm']
+  );
+});
+
+test('alarm states use the German wall-display labels', () => {
+  assert.equal(alarmStateView('disarmed').title, 'Unscharf');
+  assert.equal(alarmStateView('arming').detail, 'Ausgangslauf');
+  assert.equal(alarmStateView({ state: 'arming', attributes: { delay: 42.2 } }).detail, 'Ausgangslauf · 43 s');
+  assert.equal(alarmStateView('armed_away').title, 'Abwesend');
+  assert.equal(alarmStateView('armed_home').title, 'Zuhause');
+  assert.equal(alarmStateView('armed_night').title, 'Nacht');
+  assert.equal(alarmStateView('pending').detail, 'Eingangsverzögerung');
+  assert.equal(alarmStateView('triggered').title, 'Alarm');
+  assert.equal(alarmStateView('unavailable').title, 'Nicht verfügbar');
+  assert.equal(alarmStateView('unknown').title, 'Unbekannt');
+  assert.equal(alarmStateView(null).title, 'Kein Alarm');
+});
+
+test('a code is required to arm when Alarmo says so, and to disarm when a format is set', () => {
+  const attributes = { code_format: 'number', code_arm_required: true };
+  assert.equal(codeRequired('away', attributes), true);
+  assert.equal(codeRequired('home', attributes), true);
+  assert.equal(codeRequired('disarm', attributes), true);
+  assert.equal(codeRequired('away', { code_format: 'number', code_arm_required: false }), false);
+  assert.equal(codeRequired('disarm', { code_format: 'number', code_arm_required: false }), true);
+  assert.equal(codeRequired('disarm', {}), false);
+});
+
+test('the keypad mask and buffer never keep the digits after take', () => {
+  const buffer = createCodeBuffer(4);
+  buffer.push('7');
+  buffer.push('x');
+  buffer.push('7');
+  assert.equal(buffer.length(), 2);
+  assert.equal(maskCode(buffer.length()), '••');
+  assert.equal(maskCode(0), '');
+  const taken = buffer.take();
+  assert.equal(taken.length, 2);
+  assert.equal(buffer.length(), 0);
+  assert.equal(buffer.take(), '');
+  for (const digit of ['1', '1', '1', '1', '1']) buffer.push(digit);
+  assert.equal(buffer.length(), 4);
+  buffer.clear();
+  assert.equal(buffer.length(), 0);
+});
+
+test('a disarm that does not change the state is not treated as success', async () => {
+  let state = 'armed_away';
+  let payload;
+  const result = await confirmAlarmCommand({
+    invoke: async (_domain, service, data) => {
+      assert.equal(service, 'alarm_disarm');
+      payload = data;
+    },
+    readState: () => ({ state }),
+    entityId: ALARM_ENTITY_ID,
+    actionId: 'disarm',
+    code: 'sample-value',
+    timeoutMs: 30,
+    intervalMs: 10,
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'unchanged');
+  assert.equal(result.state, 'armed_away');
+  assert.equal(payload.code, '');
+  assert.equal(alarmFeedback(result), 'Code nicht akzeptiert. Der Alarm hat sich nicht geändert.');
+  assert.equal(JSON.stringify(result).includes('sample-value'), false);
+});
+
+test('arming is confirmed only after the state leaves disarmed', async () => {
+  let state = 'disarmed';
+  const resultPromise = confirmAlarmCommand({
+    invoke: async (_domain, service) => {
+      assert.equal(service, 'alarm_arm_away');
+      state = 'arming';
+    },
+    readState: () => ({ state }),
+    entityId: ALARM_ENTITY_ID,
+    actionId: 'away',
+    code: 'sample-value',
+    timeoutMs: 200,
+    intervalMs: 10,
+  });
+  const result = await resultPromise;
+  assert.equal(result.ok, true);
+  assert.equal(result.state, 'arming');
+  assert.equal(alarmFeedback(result), 'Scharfschaltung läuft');
+});
+
+test('a rejected call does not surface the error text', async () => {
+  const result = await confirmAlarmCommand({
+    invoke: async () => {
+      throw Object.assign(new Error('Invalid code sample-value'), { code: 'unknown_error' });
+    },
+    readState: () => ({ state: 'armed_home' }),
+    entityId: ALARM_ENTITY_ID,
+    actionId: 'disarm',
+    code: 'sample-value',
+    timeoutMs: 20,
+    intervalMs: 5,
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'rejected');
+  assert.equal(alarmFeedback(result), 'Code abgelehnt');
+  assert.equal(JSON.stringify(result).includes('sample-value'), false);
+});
+
+test('an already-running exit delay is not a successful new arm', () => {
+  assert.equal(alarmCommandSettled('away', 'arming', 'arming'), false);
+  assert.equal(alarmCommandSettled('away', 'disarmed', 'arming'), true);
+  assert.equal(alarmCommandSettled('home', 'disarmed', 'armed_home'), true);
+  assert.equal(alarmCommandSettled('disarm', 'armed_away', 'armed_away'), false);
+  assert.equal(alarmCommandSettled('disarm', 'triggered', 'disarmed'), true);
+});
+
+test('an empty code is not sent', async () => {
+  let calls = 0;
+  const result = await confirmAlarmCommand({
+    invoke: async () => {
+      calls += 1;
+    },
+    readState: () => ({ state: 'disarmed' }),
+    entityId: ALARM_ENTITY_ID,
+    actionId: 'away',
+    code: '',
+    timeoutMs: 10,
+    intervalMs: 5,
+  });
+  assert.equal(calls, 0);
+  assert.equal(result.reason, 'empty');
+});
+
+test('climate labels come from config and missing values stay blank', () => {
+  assert.deepEqual(
+    CLIMATE_PLACES.map((place) => place.label),
+    ['Innen', 'Aussen']
+  );
+  const places = readClimate({
+    [CLIMATE_PLACES[0].temperature]: {
+      entity_id: CLIMATE_PLACES[0].temperature,
+      state: '22.5',
+      attributes: { unit_of_measurement: '°C' },
+    },
+    [CLIMATE_PLACES[0].humidity]: {
+      entity_id: CLIMATE_PLACES[0].humidity,
+      state: '46.4',
+      attributes: { unit_of_measurement: '%' },
+    },
+    [CLIMATE_PLACES[1].temperature]: {
+      entity_id: CLIMATE_PLACES[1].temperature,
+      state: 'unavailable',
+      attributes: { unit_of_measurement: '°C' },
+    },
+    [CLIMATE_PLACES[1].humidity]: {
+      entity_id: CLIMATE_PLACES[1].humidity,
+      state: 'unknown',
+      attributes: {},
+    },
+  });
+  assert.equal(places[0].label, 'Innen');
+  assert.equal(places[0].temperatureText, formatTemperature(22.5));
+  assert.match(places[0].temperatureText, /^22[.,]5$/);
+  assert.equal(places[0].humidityText, formatHumidity(46.4));
+  assert.equal(places[0].unit, '°C');
+  assert.equal(places[0].temperatureUnavailable, false);
+  assert.equal(places[1].label, 'Aussen');
+  assert.equal(places[1].temperatureText, null);
+  assert.equal(places[1].humidityText, null);
+  assert.equal(places[1].temperatureUnavailable, true);
+  assert.equal(places[1].humidityUnavailable, true);
+
+  const renamed = readClimate(
+    {},
+    [{ id: 'room', label: 'Wohnzimmer', temperature: 'sensor.missing', humidity: 'sensor.missing_h' }]
+  );
+  assert.equal(renamed[0].label, 'Wohnzimmer');
+  assert.equal(renamed[0].temperatureText, null);
+});
+
+test('alarm and climate entities do not remove lights from the board', () => {
+  const model = buildDashboardModel({
+    'light.wohnzimmer': light('light.wohnzimmer', 'Wohnzimmer'),
+    [ALARM_ENTITY_ID]: {
+      entity_id: ALARM_ENTITY_ID,
+      state: 'armed_home',
+      attributes: { supported_features: 27, code_format: 'number', code_arm_required: true },
+    },
+    [CLIMATE_PLACES[0].temperature]: {
+      entity_id: CLIMATE_PLACES[0].temperature,
+      state: '21.0',
+      attributes: { unit_of_measurement: '°C' },
+    },
+  });
+  assert.equal(model.board.lightsByChip.ALL.length, 1);
+  assert.equal(model.alarm.state, 'armed_home');
+  assert.equal(model.climate[0].label, 'Innen');
+  assert.match(model.climate[0].temperatureText, /^21[.,]0$/);
+  assert.equal(model.climate[1].label, 'Aussen');
+  assert.equal(model.climate[1].temperatureUnavailable, true);
+});
+
+test('demo data has no alarm code and preview mode ignores other query keys', () => {
+  const entities = demoEntities();
+  assert.equal(Object.hasOwn(entities[ALARM_ENTITY_ID].attributes, 'code'), false);
+  assert.equal(JSON.stringify(entities).includes('"code":'), false);
+  assert.equal(entities[ALARM_ENTITY_ID].attributes.supported_features, 27);
+  assert.equal(demoRequested('?demo=1'), true);
+  assert.equal(demoRequested('?demo=1&panel=1'), true);
+  assert.equal(demoRequested('?demo=0'), false);
+  assert.equal(demoRequested('?code=no'), false);
+  assert.equal(demoRequested(''), false);
+  assert.equal(demoAlarmState('?demo=1&alarm=armed_away'), 'armed_away');
+  assert.equal(demoAlarmState('?demo=1&alarm=triggered'), 'triggered');
+  assert.equal(demoAlarmState('?alarm=code'), 'disarmed');
+  assert.equal(demoAlarmState('?alarm=nope'), 'disarmed');
+  assert.equal(demoRejects('?demo=1&reject=1'), true);
+  assert.equal(demoRejects('?demo=1'), false);
+  assert.equal(demoEntities('armed_home')[ALARM_ENTITY_ID].state, 'armed_home');
+  assert.equal(demoEntities('not-a-state')[ALARM_ENTITY_ID].state, 'disarmed');
+
+  applyDemoService(entities, 'alarm_control_panel', 'alarm_arm_home');
+  assert.equal(entities[ALARM_ENTITY_ID].state, 'arming');
+  applyDemoService(entities, 'alarm_control_panel', 'alarm_disarm');
+  assert.equal(entities[ALARM_ENTITY_ID].state, 'disarmed');
+});
+
+test('alarm code is not persisted from the alarm modules', () => {
+  const files = [
+    '../src/lib/alarm.js',
+    '../src/lib/demo.js',
+    '../src/components/AlarmTile.jsx',
+    '../src/components/AlarmKeypad.jsx',
+  ];
+  for (const file of files) {
+    const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+    assert.equal(/localStorage|sessionStorage|document\.cookie/.test(source), false, file);
+    assert.equal(source.includes("get('code'") || source.includes('get("code"'), false, file);
+    assert.equal(/console\.(log|debug|info|warn|error)\(/.test(source), false, file);
+  }
 });
