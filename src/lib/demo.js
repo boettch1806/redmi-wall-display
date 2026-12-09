@@ -1,4 +1,4 @@
-import { ALARM_ENTITY_ID } from '../constants.js';
+import { ALARM_ENTITY_ID, VACUUM_ENTITY_ID, VACUUM_ROOMS, VACUUM_SENSORS, VACUUM_SHORTCUTS } from '../constants.js';
 
 function entity(entityId, state, attributes = {}) {
   return { entity_id: entityId, state, attributes };
@@ -77,6 +77,26 @@ export function demoEntities(alarmState = 'disarmed') {
       volume_level: 0.2,
       group_members: ['media_player.wohnzimmer'],
     }),
+    [VACUUM_ENTITY_ID]: entity(VACUUM_ENTITY_ID, 'docked', {
+      friendly_name: 'Matrix10 Ultra',
+      battery_level: 78,
+      cleaning_progress: 0,
+      rooms: { 'Karte 1': VACUUM_ROOMS.map((room) => ({ ...room })) },
+    }),
+    [VACUUM_SENSORS.battery]: entity(VACUUM_SENSORS.battery, '78', {
+      unit_of_measurement: '%',
+      device_class: 'battery',
+    }),
+    [VACUUM_SENSORS.status]: entity(VACUUM_SENSORS.status, 'sleeping', { friendly_name: 'Status' }),
+    [VACUUM_SENSORS.currentRoom]: entity(VACUUM_SENSORS.currentRoom, 'unknown', {}),
+    [VACUUM_SENSORS.error]: entity(VACUUM_SENSORS.error, 'no_error', {}),
+    [VACUUM_SENSORS.maintenance]: entity(VACUUM_SENSORS.maintenance, 'off', {}),
+    [VACUUM_SHORTCUTS[0].entityId]: entity(VACUUM_SHORTCUTS[0].entityId, 'unknown', {
+      name: VACUUM_SHORTCUTS[0].label,
+    }),
+    [VACUUM_SHORTCUTS[1].entityId]: entity(VACUUM_SHORTCUTS[1].entityId, 'unknown', {
+      name: VACUUM_SHORTCUTS[1].label,
+    }),
   };
 }
 
@@ -96,27 +116,73 @@ const DEMO_ARM_STATE = {
   alarm_arm_night: 'armed_night',
 };
 
-/**
- * Preview-only state changes. The service payload is intentionally not a
- * parameter, so a code handed to the caller cannot be stored here.
- */
-export function applyDemoService(entities, domain, service) {
-  if (domain !== 'alarm_control_panel' || !entities) return;
-  const current = entities[ALARM_ENTITY_ID];
+function replaceEntity(entities, entityId, mutate) {
+  const current = entities[entityId];
   if (!current) return;
   const next = { ...current, attributes: { ...(current.attributes || {}) } };
-  if (service === 'alarm_disarm') {
-    next.state = 'disarmed';
-    next.attributes.delay = null;
-    next.attributes.arm_mode = null;
-    next.attributes.next_state = 'disarmed';
-  } else if (DEMO_ARM_STATE[service]) {
-    next.state = 'arming';
-    next.attributes.arm_mode = DEMO_ARM_STATE[service];
-    next.attributes.next_state = DEMO_ARM_STATE[service];
-    next.attributes.delay = 30;
-  } else return;
-  entities[ALARM_ENTITY_ID] = next;
+  mutate(next);
+  entities[entityId] = next;
+}
+
+/**
+ * Preview-only state changes. Alarm calls must not pass the service payload:
+ * that object can hold the alarm code. Vacuum preview reads `segments` only.
+ */
+export function applyDemoService(entities, domain, service, data) {
+  if (!entities) return;
+  if (domain === 'alarm_control_panel') {
+    const current = entities[ALARM_ENTITY_ID];
+    if (!current) return;
+    const next = { ...current, attributes: { ...(current.attributes || {}) } };
+    if (service === 'alarm_disarm') {
+      next.state = 'disarmed';
+      next.attributes.delay = null;
+      next.attributes.arm_mode = null;
+      next.attributes.next_state = 'disarmed';
+    } else if (DEMO_ARM_STATE[service]) {
+      next.state = 'arming';
+      next.attributes.arm_mode = DEMO_ARM_STATE[service];
+      next.attributes.next_state = DEMO_ARM_STATE[service];
+      next.attributes.delay = 30;
+    } else return;
+    entities[ALARM_ENTITY_ID] = next;
+    return;
+  }
+
+  if (domain === 'vacuum') {
+    replaceEntity(entities, VACUUM_ENTITY_ID, (next) => {
+      if (service === 'start' || service === 'vacuum_clean_segment') next.state = 'cleaning';
+      else if (service === 'pause') next.state = 'paused';
+      else if (service === 'return_to_base') {
+        next.state = 'returning';
+        next.attributes.cleaning_progress = null;
+      }
+    });
+    if (service === 'start') {
+      replaceEntity(entities, VACUUM_SENSORS.status, (next) => {
+        next.state = 'cleaning';
+      });
+    }
+    return;
+  }
+
+  if (domain === 'dreame_vacuum' && service === 'vacuum_clean_segment') {
+    const segments = Array.isArray(data?.segments) ? data.segments : [];
+    const first = VACUUM_ROOMS.find((room) => room.id === Number(segments[0]));
+    replaceEntity(entities, VACUUM_ENTITY_ID, (next) => {
+      next.state = 'cleaning';
+      next.attributes.cleaning_progress = 0;
+      if (first) next.attributes.current_segment = first.id;
+    });
+    replaceEntity(entities, VACUUM_SENSORS.status, (next) => {
+      next.state = 'cleaning';
+    });
+    if (first) {
+      replaceEntity(entities, VACUUM_SENSORS.currentRoom, (next) => {
+        next.state = first.name;
+      });
+    }
+  }
 }
 
 /** Move a preview alarm from the exit delay to the armed state Alarmo would report. */

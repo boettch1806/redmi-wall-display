@@ -1,5 +1,6 @@
 import { ALARM_ENTITY_ID } from '../constants.js';
 import { readClimate } from './climate.js';
+import { buildVacuum } from './vacuum.js';
 import { buildLightBoard, EMPTY_BOARD } from './lights.js';
 import { selectSonosPlayers } from './sonos.js';
 import { annotateScenes } from './scenes.js';
@@ -122,6 +123,7 @@ export function buildDashboardModel(entityMap, registry = EMPTY_REGISTRY) {
     weather: weather || fallbackWeather,
     alarm: snapshotAlarm(entityMap?.[ALARM_ENTITY_ID]),
     climate: readClimate(entityMap),
+    vacuum: buildVacuum(entityMap),
   };
 }
 

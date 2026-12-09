@@ -12,6 +12,7 @@ import { ScenePanel } from './components/ScenePanel.jsx';
 import { SettingsModal } from './components/SettingsModal.jsx';
 import { SonosFooter } from './components/SonosFooter.jsx';
 import { StatusBadge } from './components/StatusBadge.jsx';
+import { VacuumTile } from './components/VacuumTile.jsx';
 import { WeatherCard } from './components/WeatherCard.jsx';
 import { useHomeAssistant } from './hooks/useHomeAssistant.js';
 import { isDemoMode } from './lib/demo.js';
@@ -31,7 +32,7 @@ export default function App() {
   const [showGroup, setShowGroup] = useState(false);
   const [showScenes, setShowScenes] = useState(false);
 
-  const { status, errorMsg, board, sonos, scenes, weather, alarm, climate, call, invoke, readEntity } =
+  const { status, errorMsg, board, sonos, scenes, weather, alarm, climate, vacuum, call, invoke, readEntity } =
     useHomeAssistant(haUrl, haToken);
   const { dimmed, night, guard, wake } = useIdleDim();
   const { pins, toggle: togglePin } = usePinnedScenes();
@@ -204,7 +205,13 @@ export default function App() {
                 ))}
               </div>
             </div>
-            <div className="flex items-center justify-between mb-4 shrink-0 gap-4">
+            <div className="flex-1 overflow-y-auto min-h-0 pr-1 flex flex-col gap-4">
+            <VacuumTile
+              model={vacuum}
+              invoke={invoke}
+              canCall={status === 'connected' || status === 'preview'}
+            />
+            <div className="flex items-center justify-between shrink-0 gap-4">
               <div>
                 <h1 className="text-3xl font-semibold tracking-tight">Beleuchtung</h1>
                 <p className="text-base text-slate-300">
@@ -229,7 +236,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto pr-1 grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 content-start">
+            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 content-start">
               {shown.length === 0 ? (
                 <p className="text-base text-slate-400 col-span-full">Keine Lichter in dieser Ansicht.</p>
               ) : (
@@ -244,6 +251,7 @@ export default function App() {
                   />
                 ))
               )}
+            </div>
             </div>
           </main>
         </div>

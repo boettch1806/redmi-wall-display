@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { ALARM_ENTITY_ID, CLIMATE_PLACES } from '../src/constants.js';
+import { ALARM_ENTITY_ID, CLIMATE_PLACES, VACUUM_ENTITY_ID, VACUUM_ROOMS, VACUUM_SENSORS, VACUUM_SHORTCUTS } from '../src/constants.js';
 import {
   alarmActions,
   alarmCommandSettled,
@@ -26,6 +26,18 @@ import { friendlyName, slugify, speakerLabel } from '../src/lib/names.js';
 import { normalizeRegistries } from '../src/lib/registries.js';
 import { groupScenesByArea, pinnedScenes } from '../src/lib/scenes.js';
 import { selectSonosPlayers } from '../src/lib/sonos.js';
+import {
+  buildVacuum,
+  currentRoomLabel,
+  errorDetail,
+  orderedSegmentIds,
+  parseVacuumRooms,
+  segmentCleanRequest,
+  shortcutLabel,
+  vacuumActions,
+  vacuumCommandRequest,
+  vacuumStatus,
+} from '../src/lib/vacuum.js';
 import { weatherIconKind, weatherLabel } from '../src/lib/weather.js';
 
 function light(entityId, name, extra = {}) {
@@ -697,6 +709,139 @@ test('demo data has no alarm code and preview mode ignores other query keys', ()
   assert.equal(entities[ALARM_ENTITY_ID].state, 'arming');
   applyDemoService(entities, 'alarm_control_panel', 'alarm_disarm');
   assert.equal(entities[ALARM_ENTITY_ID].state, 'disarmed');
+});
+
+test('vacuum rooms come from the map attribute and otherwise from config', () => {
+  const live = parseVacuumRooms({
+    'Karte 1': [
+      { id: 9, name: 'Wohnen', icon: 'living' },
+      { id: 11, name: 'Küche', icon: 'kitchen' },
+      { id: 11, name: 'Küche nochmal' },
+      { id: 4, name: '' },
+    ],
+  });
+  assert.deepEqual(live, [
+    { id: 9, name: 'Wohnen' },
+    { id: 11, name: 'Küche' },
+  ]);
+
+  const fallback = parseVacuumRooms(undefined);
+  assert.deepEqual(
+    fallback.map((room) => room.id),
+    VACUUM_ROOMS.map((room) => room.id)
+  );
+  assert.equal(fallback.find((room) => room.id === 1).name, 'Bad 2');
+  assert.equal(fallback.find((room) => room.id === 8).name, 'Flur 2');
+  assert.deepEqual(parseVacuumRooms({ 'Karte 1': [] }).map((room) => room.name), fallback.map((room) => room.name));
+});
+
+test('selected rooms are cleaned in tap order', () => {
+  const rooms = parseVacuumRooms(undefined);
+  assert.deepEqual(orderedSegmentIds([9, 11, 1, 9, 99], rooms), [9, 11, 1]);
+  const request = segmentCleanRequest([9, 11, 1]);
+  assert.deepEqual(request, {
+    domain: 'dreame_vacuum',
+    service: 'vacuum_clean_segment',
+    data: { segments: [9, 11, 1] },
+    target: { entity_id: VACUUM_ENTITY_ID },
+  });
+  assert.deepEqual(vacuumCommandRequest('return'), {
+    domain: 'vacuum',
+    service: 'return_to_base',
+    data: { entity_id: VACUUM_ENTITY_ID },
+  });
+});
+
+test('vacuum status, battery, room, and maintenance follow the live entities', () => {
+  assert.equal(vacuumStatus('docked').label, 'Station');
+  assert.equal(vacuumStatus('cleaning').label, 'Reinigt');
+  assert.equal(vacuumStatus('paused').label, 'Pausiert');
+  assert.equal(vacuumStatus('returning').label, 'Fährt zurück');
+  assert.equal(vacuumStatus('error').label, 'Fehler');
+  assert.equal(errorDetail({ state: 'no_error' }), '');
+  assert.equal(vacuumStatus('cleaning', { state: 'brush_stuck' }).label, 'Fehler');
+  assert.equal(vacuumStatus('cleaning', { state: 'brush_stuck' }).detail, 'brush stuck');
+
+  assert.equal(vacuumActions('docked').start, true);
+  assert.equal(vacuumActions('docked').returnToBase, false);
+  assert.equal(vacuumActions('cleaning').pause, true);
+  assert.equal(vacuumActions('cleaning').start, false);
+  assert.equal(vacuumActions('paused').startLabel, 'Weiter');
+  assert.equal(vacuumActions('returning').pause, true);
+  assert.equal(vacuumActions('returning').returnToBase, false);
+  assert.equal(vacuumActions('unavailable').start, false);
+
+  const rooms = parseVacuumRooms(undefined);
+  const cleaning = {
+    entity_id: VACUUM_ENTITY_ID,
+    state: 'cleaning',
+    attributes: { battery_level: 10, current_segment: 9, cleaning_progress: 42, rooms: { 'Karte 1': rooms } },
+  };
+  assert.equal(
+    currentRoomLabel('cleaning', { state: 'Wohnzimmer' }, cleaning, rooms),
+    'Wohnzimmer'
+  );
+  assert.equal(currentRoomLabel('docked', { state: 'Wohnzimmer' }, cleaning, rooms), '');
+  assert.equal(currentRoomLabel('cleaning', { state: 'unknown' }, cleaning, rooms), 'Wohnzimmer');
+
+  const view = buildVacuum({
+    [VACUUM_ENTITY_ID]: cleaning,
+    [VACUUM_SENSORS.battery]: { entity_id: VACUUM_SENSORS.battery, state: '64', attributes: {} },
+    [VACUUM_SENSORS.currentRoom]: { entity_id: VACUUM_SENSORS.currentRoom, state: 'Büro', attributes: {} },
+    [VACUUM_SENSORS.error]: { entity_id: VACUUM_SENSORS.error, state: 'no_error', attributes: {} },
+    [VACUUM_SENSORS.maintenance]: { entity_id: VACUUM_SENSORS.maintenance, state: 'on', attributes: {} },
+    [VACUUM_SHORTCUTS[0].entityId]: {
+      entity_id: VACUUM_SHORTCUTS[0].entityId,
+      state: 'unknown',
+      attributes: { name: 'Neuer Name' },
+    },
+  });
+  assert.equal(view.statusLabel, 'Reinigt');
+  assert.equal(view.battery, 64);
+  assert.equal(view.currentRoom, 'Büro');
+  assert.equal(view.progress, 42);
+  assert.equal(view.maintenanceDue, true);
+  assert.equal(view.errorText, '');
+  assert.equal(view.shortcuts[0].label, 'Neuer Name');
+  assert.equal(view.shortcuts[1].label, VACUUM_SHORTCUTS[1].label);
+  assert.equal(shortcutLabel(null, 'Home Office'), 'Home Office');
+
+  const docked = buildVacuum({
+    [VACUUM_ENTITY_ID]: {
+      entity_id: VACUUM_ENTITY_ID,
+      state: 'docked',
+      attributes: { battery_level: 81 },
+    },
+    [VACUUM_SENSORS.error]: { state: 'no_error' },
+    [VACUUM_SENSORS.maintenance]: { state: 'off' },
+  });
+  assert.equal(docked.statusLabel, 'Station');
+  assert.equal(docked.battery, 81);
+  assert.equal(docked.currentRoom, '');
+  assert.equal(docked.maintenanceDue, false);
+  assert.equal(docked.rooms.length, VACUUM_ROOMS.length);
+});
+
+test('vacuum entities do not remove lights, and preview commands change the vacuum state', () => {
+  const entities = demoEntities();
+  entities['light.wohnzimmer'] = light('light.wohnzimmer', 'Wohnzimmer');
+  const model = buildDashboardModel(entities);
+  assert.equal(model.board.lightsByChip.ALL.some((item) => item.entity.entity_id === 'light.wohnzimmer'), true);
+  assert.equal(model.vacuum.statusLabel, 'Station');
+  assert.equal(model.vacuum.battery, 78);
+  assert.equal(model.vacuum.maintenanceDue, false);
+
+  applyDemoService(entities, 'dreame_vacuum', 'vacuum_clean_segment', { segments: [5, 9] });
+  const cleaning = buildDashboardModel(entities).vacuum;
+  assert.equal(cleaning.state, 'cleaning');
+  assert.equal(cleaning.statusLabel, 'Reinigt');
+  assert.equal(cleaning.currentRoom, 'Büro');
+
+  applyDemoService(entities, 'vacuum', 'pause');
+  assert.equal(entities[VACUUM_ENTITY_ID].state, 'paused');
+  applyDemoService(entities, 'vacuum', 'return_to_base');
+  assert.equal(entities[VACUUM_ENTITY_ID].state, 'returning');
+  assert.equal(buildDashboardModel(entities).vacuum.statusLabel, 'Fährt zurück');
 });
 
 test('alarm code is not persisted from the alarm modules', () => {
