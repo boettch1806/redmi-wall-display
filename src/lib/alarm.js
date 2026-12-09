@@ -67,6 +67,32 @@ function delayLabel(entity) {
   return `${Math.ceil(delay)} s`;
 }
 
+const TRANSITIONAL_STATES = new Set(['arming', 'pending', 'disarming']);
+
+/** Progress copy such as the exit-delay note. Errors stay until the state actually changes. */
+export const ALARM_NOTICE_TIMEOUT_MS = 60_000;
+
+export function isTransitionalAlarmState(state) {
+  return TRANSITIONAL_STATES.has(String(state || ''));
+}
+
+/**
+ * The tile label follows `entity.state` only.
+ * `arm_mode` and `next_state` describe where Alarmo is going; they are not the current state.
+ * A progress note is cleared once that state is final, or when it has been up longer than the timeout.
+ * An error note stays while the state is unchanged, including across the timeout.
+ */
+export function alarmNoticeDecision({ kind, noticeState, entityState, ageMs, timeoutMs }) {
+  const live = String(entityState || '');
+  if (kind === 'error') {
+    if (live && noticeState && live !== noticeState) return 'clear';
+    return 'keep';
+  }
+  if (live && !isTransitionalAlarmState(live)) return 'clear';
+  if (Number(ageMs) >= Number(timeoutMs)) return 'clear';
+  return 'keep';
+}
+
 export function alarmStateView(entityOrState) {
   const entity =
     typeof entityOrState === 'string' || entityOrState == null

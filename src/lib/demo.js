@@ -90,6 +90,12 @@ export function isDemoMode() {
   return demoRequested(window.location.search || '');
 }
 
+const DEMO_ARM_STATE = {
+  alarm_arm_away: 'armed_away',
+  alarm_arm_home: 'armed_home',
+  alarm_arm_night: 'armed_night',
+};
+
 /**
  * Preview-only state changes. The service payload is intentionally not a
  * parameter, so a code handed to the caller cannot be stored here.
@@ -99,9 +105,30 @@ export function applyDemoService(entities, domain, service) {
   const current = entities[ALARM_ENTITY_ID];
   if (!current) return;
   const next = { ...current, attributes: { ...(current.attributes || {}) } };
-  if (service === 'alarm_disarm') next.state = 'disarmed';
-  else if (service === 'alarm_arm_away' || service === 'alarm_arm_home' || service === 'alarm_arm_night') {
+  if (service === 'alarm_disarm') {
+    next.state = 'disarmed';
+    next.attributes.delay = null;
+    next.attributes.arm_mode = null;
+    next.attributes.next_state = 'disarmed';
+  } else if (DEMO_ARM_STATE[service]) {
     next.state = 'arming';
+    next.attributes.arm_mode = DEMO_ARM_STATE[service];
+    next.attributes.next_state = DEMO_ARM_STATE[service];
+    next.attributes.delay = 30;
   } else return;
   entities[ALARM_ENTITY_ID] = next;
+}
+
+/** Move a preview alarm from the exit delay to the armed state Alarmo would report. */
+export function finishDemoArm(entities) {
+  const current = entities?.[ALARM_ENTITY_ID];
+  if (!current || current.state !== 'arming') return false;
+  const target = current.attributes?.next_state || current.attributes?.arm_mode;
+  if (!target || target === 'arming') return false;
+  entities[ALARM_ENTITY_ID] = {
+    ...current,
+    state: target,
+    attributes: { ...(current.attributes || {}), delay: null, next_state: target, arm_mode: target },
+  };
+  return true;
 }

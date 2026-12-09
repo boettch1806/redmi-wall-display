@@ -1,9 +1,11 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Shield, ShieldAlert, ShieldOff, Timer } from 'lucide-react';
 import { ALARM_ENTITY_ID } from '../constants.js';
 import {
+  ALARM_NOTICE_TIMEOUT_MS,
   alarmActions,
   alarmFeedback,
+  alarmNoticeDecision,
   alarmStateView,
   codeRequired,
   confirmAlarmCommand,
@@ -56,12 +58,42 @@ function actionClass(actionId, tone) {
 
 export function AlarmTile({ entity, invoke, readEntity, canCall }) {
   const [actionId, setActionId] = useState(null);
-  const [notice, setNotice] = useState('');
+  const [feedback, setFeedback] = useState(null);
   const [pending, setPending] = useState(false);
   const closeKeypad = useCallback(() => setActionId(null), []);
   const view = alarmStateView(entity);
   const actions = alarmActions(entity?.attributes?.supported_features);
   const blocked = !canCall || !entity || view.state === 'unavailable' || pending;
+
+  useEffect(() => {
+    if (!feedback) return undefined;
+    const entityState = entity?.state || '';
+    const ageMs = Date.now() - feedback.at;
+    if (
+      alarmNoticeDecision({
+        kind: feedback.kind,
+        noticeState: feedback.state,
+        entityState,
+        ageMs,
+        timeoutMs: ALARM_NOTICE_TIMEOUT_MS,
+      }) === 'clear'
+    ) {
+      setFeedback(null);
+      setPending(false);
+      return undefined;
+    }
+    if (feedback.kind === 'error') return undefined;
+    const stamp = feedback.at;
+    const remaining = Math.max(0, ALARM_NOTICE_TIMEOUT_MS - ageMs);
+    const timer = setTimeout(() => {
+      setFeedback((current) => {
+        if (!current || current.at !== stamp || current.kind === 'error') return current;
+        return null;
+      });
+      setPending(false);
+    }, remaining);
+    return () => clearTimeout(timer);
+  }, [feedback, entity?.state]);
 
   const run = useCallback(
     async (nextAction, code, allowEmpty = false) => {
@@ -75,7 +107,12 @@ export function AlarmTile({ entity, invoke, readEntity, canCall }) {
           code,
           allowEmpty,
         });
-        setNotice(alarmFeedback(result));
+        setFeedback({
+          text: alarmFeedback(result),
+          kind: result.ok ? 'progress' : 'error',
+          state: result.state || '',
+          at: Date.now(),
+        });
         if (result.ok) setActionId(null);
         return result;
       } finally {
@@ -87,7 +124,7 @@ export function AlarmTile({ entity, invoke, readEntity, canCall }) {
 
   const onAction = (action) => {
     if (blocked) return;
-    setNotice('');
+    setFeedback(null);
     if (codeRequired(action.id, entity?.attributes)) {
       setActionId(action.id);
       return;
@@ -119,17 +156,17 @@ export function AlarmTile({ entity, invoke, readEntity, canCall }) {
         </div>
       </div>
 
-      {notice ? (
+      {feedback ? (
         <div
           className={`text-sm rounded-xl px-3 py-2 leading-snug ${
-            notice.startsWith('Code') || notice.startsWith('Keine') || notice.startsWith('Bitte')
+            feedback.kind === 'error'
               ? 'text-rose-100 bg-rose-500/15 border border-rose-400/30'
               : 'text-slate-100 bg-black/20 border border-white/10'
           }`}
           role="status"
           aria-live="polite"
         >
-          {notice}
+          {feedback.text}
         </div>
       ) : null}
 
