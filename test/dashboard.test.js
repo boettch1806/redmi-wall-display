@@ -7,6 +7,7 @@ import {
   alarmCommandSettled,
   alarmFeatureSet,
   alarmFeedback,
+  alarmNoticeDecision,
   alarmStateView,
   codeRequired,
   confirmAlarmCommand,
@@ -16,11 +17,11 @@ import {
 import { retryDelayMs } from '../src/lib/backoff.js';
 import { formatHumidity, formatTemperature, readClimate } from '../src/lib/climate.js';
 import { resolveMediaUrl } from '../src/lib/coverArt.js';
-import { applyDemoService, demoAlarmState, demoEntities, demoRejects, demoRequested } from '../src/lib/demo.js';
+import { applyDemoService, demoAlarmState, demoEntities, demoRejects, demoRequested, finishDemoArm } from '../src/lib/demo.js';
 import { describeHaError } from '../src/lib/haError.js';
 import { idleDelayMs, isNightHour } from '../src/lib/idle.js';
 import { buildLightBoard, shownLightIds } from '../src/lib/lights.js';
-import { buildDashboardModel } from '../src/lib/model.js';
+import { alarmSignature, buildDashboardModel } from '../src/lib/model.js';
 import { friendlyName, slugify, speakerLabel } from '../src/lib/names.js';
 import { normalizeRegistries } from '../src/lib/registries.js';
 import { groupScenesByArea, pinnedScenes } from '../src/lib/scenes.js';
@@ -418,6 +419,127 @@ test('a disarm that does not change the state is not treated as success', async 
   assert.equal(payload.code, '');
   assert.equal(alarmFeedback(result), 'Code nicht akzeptiert. Der Alarm hat sich nicht geändert.');
   assert.equal(JSON.stringify(result).includes('sample-value'), false);
+});
+
+test('arming becomes armed_away from the live state, not arm_mode or next_state', () => {
+  const shared = {
+    arm_mode: 'armed_away',
+    next_state: 'armed_away',
+    supported_features: 27,
+    code_format: 'number',
+    code_arm_required: true,
+  };
+  const arming = {
+    entity_id: ALARM_ENTITY_ID,
+    state: 'arming',
+    last_changed: '2026-12-09T09:27:00.000Z',
+    attributes: { ...shared, delay: 20 },
+  };
+  const armed = {
+    entity_id: ALARM_ENTITY_ID,
+    state: 'armed_away',
+    last_changed: '2026-12-09T09:27:38.000Z',
+    attributes: { ...shared, delay: null },
+  };
+
+  const during = alarmStateView(arming);
+  assert.equal(during.state, 'arming');
+  assert.equal(during.title, 'Scharfschaltung');
+  assert.equal(during.detail, 'Ausgangslauf · 20 s');
+  assert.notEqual(during.title, 'Abwesend');
+
+  const after = alarmStateView(armed);
+  assert.equal(after.state, 'armed_away');
+  assert.equal(after.title, 'Abwesend');
+  assert.equal(after.detail, 'Scharf');
+  assert.equal(alarmSignature(arming) === alarmSignature(armed), false);
+
+  const reloaded = buildDashboardModel({ [ALARM_ENTITY_ID]: armed });
+  assert.equal(reloaded.alarm.state, 'armed_away');
+  assert.equal(alarmStateView(reloaded.alarm).title, 'Abwesend');
+  assert.equal(alarmStateView(reloaded.alarm).detail, 'Scharf');
+  assert.notEqual(reloaded.alarm, armed);
+
+  assert.equal(
+    alarmNoticeDecision({
+      kind: 'progress',
+      noticeState: 'arming',
+      entityState: 'arming',
+      ageMs: 1000,
+      timeoutMs: 60_000,
+    }),
+    'keep'
+  );
+  assert.equal(
+    alarmNoticeDecision({
+      kind: 'progress',
+      noticeState: 'arming',
+      entityState: 'armed_away',
+      ageMs: 5000,
+      timeoutMs: 60_000,
+    }),
+    'clear'
+  );
+  assert.equal(
+    alarmNoticeDecision({
+      kind: 'progress',
+      noticeState: 'arming',
+      entityState: 'arming',
+      ageMs: 60_000,
+      timeoutMs: 60_000,
+    }),
+    'clear'
+  );
+
+  const disarmed = alarmStateView({
+    state: 'disarmed',
+    attributes: { arm_mode: null, next_state: 'disarmed', delay: null },
+  });
+  assert.equal(disarmed.title, 'Unscharf');
+  assert.equal(
+    alarmNoticeDecision({
+      kind: 'progress',
+      noticeState: 'armed_away',
+      entityState: 'disarmed',
+      ageMs: 0,
+      timeoutMs: 60_000,
+    }),
+    'clear'
+  );
+  assert.equal(
+    alarmNoticeDecision({
+      kind: 'error',
+      noticeState: 'armed_away',
+      entityState: 'armed_away',
+      ageMs: 120_000,
+      timeoutMs: 60_000,
+    }),
+    'keep'
+  );
+  assert.equal(
+    alarmNoticeDecision({
+      kind: 'error',
+      noticeState: 'armed_away',
+      entityState: 'disarmed',
+      ageMs: 0,
+      timeoutMs: 60_000,
+    }),
+    'clear'
+  );
+
+  const entities = {
+    [ALARM_ENTITY_ID]: {
+      entity_id: ALARM_ENTITY_ID,
+      state: 'disarmed',
+      attributes: { ...shared },
+    },
+  };
+  applyDemoService(entities, 'alarm_control_panel', 'alarm_arm_away');
+  assert.equal(entities[ALARM_ENTITY_ID].state, 'arming');
+  assert.equal(finishDemoArm(entities), true);
+  assert.equal(entities[ALARM_ENTITY_ID].state, 'armed_away');
+  assert.equal(entities[ALARM_ENTITY_ID].attributes.delay, null);
+  assert.equal(alarmStateView(entities[ALARM_ENTITY_ID]).title, 'Abwesend');
 });
 
 test('arming is confirmed only after the state leaves disarmed', async () => {

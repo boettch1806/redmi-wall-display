@@ -52,11 +52,25 @@ export function weatherSignature(entity) {
   return entity ? fingerprintEntity(entity) : '';
 }
 
+export function snapshotAlarm(entity) {
+  if (!entity) return null;
+  const attributes = entity.attributes && typeof entity.attributes === 'object' ? entity.attributes : {};
+  return {
+    entity_id: entity.entity_id,
+    state: entity.state,
+    last_changed: entity.last_changed || '',
+    last_updated: entity.last_updated || '',
+    attributes: { ...attributes },
+  };
+}
+
 export function alarmSignature(entity) {
   if (!entity) return '';
   const attributes = entity.attributes || {};
   return [
     entity.state || '',
+    entity.last_changed || '',
+    entity.last_updated || '',
     attributes.supported_features ?? '',
     attributes.code_format || '',
     attributes.code_arm_required ? '1' : '0',
@@ -106,7 +120,7 @@ export function buildDashboardModel(entityMap, registry = EMPTY_REGISTRY) {
     sonos: selectSonosPlayers(players, registry),
     scenes: annotateScenes(scenes, registry),
     weather: weather || fallbackWeather,
-    alarm: entityMap?.[ALARM_ENTITY_ID] || null,
+    alarm: snapshotAlarm(entityMap?.[ALARM_ENTITY_ID]),
     climate: readClimate(entityMap),
   };
 }

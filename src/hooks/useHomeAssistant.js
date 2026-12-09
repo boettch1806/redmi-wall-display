@@ -7,7 +7,7 @@ import {
 } from 'home-assistant-js-websocket';
 import { retryDelayMs } from '../lib/backoff.js';
 import { readClimate } from '../lib/climate.js';
-import { applyDemoService, demoAlarmState, demoEntities, demoRejects, isDemoMode } from '../lib/demo.js';
+import { applyDemoService, demoAlarmState, demoEntities, demoRejects, finishDemoArm, isDemoMode } from '../lib/demo.js';
 import { describeHaError } from '../lib/haError.js';
 import { EMPTY_BOARD } from '../lib/lights.js';
 import {
@@ -63,6 +63,12 @@ export function useHomeAssistant(haUrl, haToken) {
     invokeRef.current = (domain, service) => {
       if (!demo.reject) applyDemoService(entitiesRef.current, domain, service);
       publishModel(buildDashboardModel(entitiesRef.current, EMPTY_REGISTRY));
+      if (!demo.reject && domain === 'alarm_control_panel' && service.startsWith('alarm_arm_')) {
+        setTimeout(() => {
+          if (!finishDemoArm(entitiesRef.current)) return;
+          publishModel(buildDashboardModel(entitiesRef.current, EMPTY_REGISTRY));
+        }, 800);
+      }
       return Promise.resolve();
     };
   }
