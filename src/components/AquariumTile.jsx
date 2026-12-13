@@ -46,42 +46,51 @@ export function AquariumTile({ aquarium, invoke, canCall, className = '' }) {
       className={className}
       extra={<span className={`text-xs font-medium ${aquarium?.pumpFault ? 'text-rose-200' : 'text-slate-400'}`}>{pumpLabel}</span>}
     >
-      <div className="flex flex-col gap-1.5 justify-center h-full">
+      <div className="flex flex-col gap-3">
         {note ? (
           <p className="text-sm text-rose-100 bg-rose-500/15 border border-rose-400/30 rounded-xl px-3 py-2" role="alert">
             {note}
           </p>
         ) : null}
-        {outlets.map((outlet) => {
-          const schedule = nextChangeLabel(outlet.scheduleOn, outlet.nextEvent, now);
-          const stateLabel = outlet.on == null ? DASH : outlet.on ? 'An' : 'Aus';
-          return (
-            <div key={outlet.id} className="rounded-2xl bg-black/20 px-3 py-1.5 flex items-center gap-2 min-h-11">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-sm font-semibold shrink-0">{outlet.label}</span>
-                  <span className="text-sm font-semibold tabular-nums">{stateLabel}</span>
-                  {outlet.fault ? (
-                    <span className="text-[11px] uppercase tracking-wide text-rose-100">Störung</span>
-                  ) : null}
+        <div className="grid grid-cols-2 gap-3">
+          {outlets.map((outlet) => {
+            const schedule = nextChangeLabel(outlet.scheduleOn, outlet.nextEvent, now);
+            const stateLabel = outlet.on == null ? DASH : outlet.on ? 'An' : 'Aus';
+            const plan = outlet.scheduleOn == null ? DASH : outlet.scheduleOn ? 'Aktiv' : 'Pause';
+            const fault = outlet.fault == null ? DASH : outlet.fault ? 'Störung' : 'keine';
+            const rows = [
+              ['Schalter', stateLabel],
+              ['Leistung', outlet.powerText || DASH],
+              ['Zeitplan', plan],
+              ['Nächste Änderung', schedule || DASH],
+              ['Störung', fault],
+            ];
+            return (
+              <div key={outlet.id} className="rounded-2xl bg-black/20 px-4 py-3 min-w-0">
+                <div className="flex items-center justify-between gap-3 mb-2">
+                  <span className="text-lg font-semibold">{outlet.label}</span>
+                  <button
+                    type="button"
+                    disabled={!canCall || busy || outlet.on == null}
+                    onClick={() => setPending(outlet)}
+                    className="shrink-0 min-h-11 px-4 rounded-xl bg-white/10 hover:bg-white/15 text-sm font-semibold disabled:opacity-40"
+                    aria-label={`${outlet.label} ${outlet.on ? 'ausschalten' : 'einschalten'}`}
+                  >
+                    Schalten
+                  </button>
                 </div>
-                <div className="text-xs text-slate-400 truncate">
-                  {outlet.powerText || DASH}
-                  {schedule ? ` · ${schedule}` : ''}
-                </div>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                  {rows.map(([label, value]) => (
+                    <div key={label} className="contents">
+                      <dt className="text-slate-400">{label}</dt>
+                      <dd className={`text-right font-medium ${value === 'Störung' ? 'text-rose-100' : ''}`}>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
-              <button
-                type="button"
-                disabled={!canCall || busy || outlet.on == null}
-                onClick={() => setPending(outlet)}
-                className="shrink-0 h-9 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-sm font-semibold disabled:opacity-40"
-                aria-label={`${outlet.label} ${outlet.on ? 'ausschalten' : 'einschalten'}`}
-              >
-                Schalten
-              </button>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
       {pending ? (
         <Modal

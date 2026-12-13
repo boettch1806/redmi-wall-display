@@ -1,11 +1,33 @@
 import { FORECAST_DAYS, FORECAST_HOURS } from '../constants.js';
 import { dayDiff, formatDay, formatHour, parseHaDate } from './datetime.js';
-import { readNumber } from './value.js';
+import { formatFixed, readNumber } from './value.js';
+
+const WIND_DIRECTIONS = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
 
 function temperature(entry, key) {
   const value = entry?.[key];
   if (typeof value === 'number' && Number.isFinite(value)) return value;
   return readNumber(value);
+}
+
+export function windDirection(bearing) {
+  if (typeof bearing !== 'number' || !Number.isFinite(bearing)) return null;
+  const turns = ((bearing % 360) + 360) % 360;
+  return WIND_DIRECTIONS[Math.round(turns / 45) % 8];
+}
+
+export function formatWind(speed, bearing) {
+  if (typeof speed !== 'number' || !Number.isFinite(speed)) return null;
+  const direction = windDirection(bearing);
+  const text = `${Math.round(speed)} km/h`;
+  return direction ? `${text} ${direction}` : text;
+}
+
+export function formatPrecipitation(mm) {
+  if (typeof mm !== 'number' || !Number.isFinite(mm)) return null;
+  const digits = mm > 0 && mm < 10 ? 1 : 0;
+  const text = formatFixed(mm, digits);
+  return text == null ? null : `${text} mm`;
 }
 
 export function selectHourly(forecast, now, limit = FORECAST_HOURS) {
@@ -16,12 +38,17 @@ export function selectHourly(forecast, now, limit = FORECAST_HOURS) {
     if (time.getTime() < now.getTime() - 30 * 60 * 1000) continue;
     const temp = temperature(entry, 'temperature');
     const probability = temperature(entry, 'precipitation_probability');
+    const rain = temperature(entry, 'precipitation');
+    const wind = temperature(entry, 'wind_speed');
+    const bearing = temperature(entry, 'wind_bearing');
     rows.push({
       key: time.toISOString(),
       hour: formatHour(time),
       condition: entry?.condition || '',
       temperature: temp,
       probability: probability == null ? null : Math.round(probability),
+      precipitationText: formatPrecipitation(rain),
+      windText: formatWind(wind, bearing),
     });
     if (rows.length >= limit) break;
   }
@@ -35,13 +62,19 @@ export function selectDaily(forecast, now, limit = FORECAST_DAYS) {
     if (!time || dayDiff(time, now) < 0) continue;
     const high = temperature(entry, 'temperature');
     const low = temperature(entry, 'templow');
+    const rain = temperature(entry, 'precipitation');
+    const wind = temperature(entry, 'wind_speed');
+    const bearing = temperature(entry, 'wind_bearing');
     rows.push({
       key: time.toISOString(),
       label: dayDiff(time, now) === 0 ? 'Heute' : formatDay(time).split(' ')[0],
+      dateLabel: formatDay(time),
       condition: entry?.condition || '',
       high,
       low,
       frost: typeof low === 'number' && low <= 0,
+      precipitationText: formatPrecipitation(rain),
+      windText: formatWind(wind, bearing),
     });
     if (rows.length >= limit) break;
   }

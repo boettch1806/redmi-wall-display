@@ -1,9 +1,9 @@
-import { AIR_ENTITIES } from '../constants.js';
+import { AIR_ENTITIES, AIR_SENSORS } from '../constants.js';
 import { formatFixed, readNumber, readText } from './value.js';
 
 export function metricTone(kind, value) {
   if (typeof value !== 'number') return 'muted';
-  if (kind === 'pm25') {
+  if (kind === 'pm' || kind === 'pm25') {
     if (value <= 15) return 'good';
     if (value <= 35) return 'warn';
     return 'bad';
@@ -11,6 +11,11 @@ export function metricTone(kind, value) {
   if (kind === 'eco2') {
     if (value <= 800) return 'good';
     if (value <= 1200) return 'warn';
+    return 'bad';
+  }
+  if (kind === 'tvoc') {
+    if (value <= 220) return 'good';
+    if (value <= 660) return 'warn';
     return 'bad';
   }
   if (kind === 'filter') {
@@ -41,14 +46,29 @@ function measurement(entity, digits, unit) {
   };
 }
 
+function sensorReading(spec, entity) {
+  if (spec.text) {
+    return { id: spec.id, label: spec.label, text: readText(entity), value: null, tone: 'muted' };
+  }
+  const measured = measurement(entity, spec.digits ?? 0, spec.unit);
+  return {
+    id: spec.id,
+    label: spec.label,
+    ...measured,
+    tone: spec.tone ? metricTone(spec.tone, measured.value) : 'muted',
+  };
+}
+
 export function buildAir(entityMap) {
   const map = entityMap || {};
-  const pm25 = measurement(map[AIR_ENTITIES.pm25], 0, 'μg/m³');
-  const eco2 = measurement(map[AIR_ENTITIES.eco2], 0, 'ppm');
-  const filter = measurement(map[AIR_ENTITIES.filter], 0, '%');
-  pm25.tone = metricTone('pm25', pm25.value);
-  eco2.tone = metricTone('eco2', eco2.value);
-  filter.tone = metricTone('filter', filter.value);
+  const readings = AIR_SENSORS.map((spec) => sensorReading(spec, map[AIR_ENTITIES[spec.id]]));
+  const byId = Object.fromEntries(readings.map((reading) => [reading.id, reading]));
   const dish = dishwasherView(readText(map[AIR_ENTITIES.dishwasher]));
-  return { pm25, eco2, filter, dishwasher: dish };
+  return {
+    readings,
+    pm25: byId.pm25,
+    eco2: byId.eco2,
+    filter: byId.filter,
+    dishwasher: dish,
+  };
 }

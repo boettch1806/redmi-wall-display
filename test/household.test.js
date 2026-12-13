@@ -138,6 +138,23 @@ test('forecast keeps the next hours and days and flags frost', () => {
   );
   assert.deepEqual(hourly.map((row) => row.hour), ['18:20', '19:00']);
   assert.equal(hourly[1].temperature, -1);
+  const detailed = selectHourly(
+    [
+      {
+        datetime: at(13, 19),
+        temperature: 4,
+        precipitation: 1.2,
+        precipitation_probability: 55,
+        wind_speed: 18,
+        wind_bearing: 225,
+      },
+    ],
+    NOW,
+    1
+  );
+  assert.equal(detailed[0].precipitationText, '1.2 mm');
+  assert.equal(detailed[0].probability, 55);
+  assert.equal(detailed[0].windText, '18 km/h SW');
 
   const daily = selectDaily(
     [
@@ -194,6 +211,8 @@ test('air and the dishwasher survive disconnects', () => {
   assert.equal(air.pm25.text, '2 μg/m³');
   assert.equal(air.pm25.tone, 'good');
   assert.equal(air.eco2.tone, 'warn');
+  assert.equal(air.readings.length, 9);
+  assert.equal(air.readings.find((reading) => reading.id === 'pm1').text, null);
   assert.equal(air.dishwasher.label, 'Getrennt');
   assert.equal(dishwasherView(null).label, null);
   assert.equal(buildAir({ [AIR_ENTITIES.dishwasher]: ent(AIR_ENTITIES.dishwasher, 'unavailable') }).dishwasher.label, null);
@@ -225,13 +244,16 @@ test('waste prefers the calendar and falls back to the helper sensors', () => {
     { start: '2026-12-14', end: '2026-12-15', summary: 'Karton' },
     { start: '2026-12-20', end: '2026-12-21', summary: 'Metall' },
     { start: '2026-12-12', end: '2026-12-13', summary: 'Sperrgut' },
+    { start: '2026-12-28', end: '2026-12-29', summary: 'Christbaum' },
   ];
   const calendar = buildWasteView({ status: 'ready', events, hints: { tomorrow: 'Glas' }, now: NOW });
   assert.equal(calendar.mode, 'calendar');
   assert.equal(calendar.pickups[0].badge, 'Heute');
+  assert.match(calendar.pickups[0].dateLabel, /13\.12\./);
   assert.equal(calendar.pickups[1].badge, 'Morgen');
   assert.deepEqual(calendar.pickups[1].types.map((type) => type.label), ['Papier', 'Karton']);
-  assert.equal(calendar.pickups.some((pickup) => pickup.types.some((type) => type.label === 'Metall')), false);
+  assert.equal(calendar.pickups.some((pickup) => pickup.types.some((type) => type.label === 'Metall')), true);
+  assert.equal(calendar.pickups.some((pickup) => pickup.types.some((type) => type.label === 'Christbaum')), false);
   assert.equal(calendar.pickups.some((pickup) => pickup.types.some((type) => type.label === 'Glas')), false);
 
   const sensors = buildWasteView({
@@ -334,7 +356,8 @@ test('the dashboard model prefers the forecast entity and builds the household s
   const demo = buildDashboardModel(demoEntities());
   assert.equal(demo.household.attention.chips.some((chip) => chip.id === 'batteries'), true);
   assert.equal(demo.household.market.view, 'Abwarten');
-  assert.equal(demo.household.news.length, 4);
+  assert.equal(demo.household.news.length, 8);
+  assert.equal(demo.household.air.readings.find((reading) => reading.id === 'tvoc').text.includes('488'), true);
   const entities = demoEntities();
   applyDemoService(entities, 'input_boolean', 'turn_on', { entity_id: 'input_boolean.besuch' });
   applyDemoService(entities, 'switch', 'turn_off', { entity_id: AQUARIUM_OUTLETS[0].switchId });

@@ -1,6 +1,4 @@
 import { Newspaper } from 'lucide-react';
-import { useNow } from '../hooks/useNow.js';
-import { visibleNews } from '../lib/news.js';
 import { Panel } from './Panel.jsx';
 
 function badgeClass(source) {
@@ -10,24 +8,23 @@ function badgeClass(source) {
   return 'bg-white/10 text-slate-200';
 }
 
-export function NewsTile({ items, className = '', limit = 8 }) {
-  const now = useNow(10_000);
-  const visible = visibleNews(items, now, limit, 12_000);
+export function NewsTile({ items, className = '' }) {
+  const list = items || [];
   return (
     <Panel title="News" icon={Newspaper} className={className}>
-      {visible.length === 0 ? (
+      {list.length === 0 ? (
         <p className="text-sm text-slate-400">Keine Meldungen</p>
       ) : (
-        <ul className="space-y-1.5 overflow-y-auto min-h-0">
-          {visible.map((item) => (
-            <li key={item.id} className="flex items-center gap-2 min-w-0" title={item.title}>
+        <ul className="space-y-2">
+          {list.map((item) => (
+            <li key={item.id} className="flex items-start gap-3 min-w-0">
               {item.source ? (
-                <span className={`shrink-0 max-w-[6.5rem] truncate text-[10px] font-semibold uppercase tracking-wide rounded-md px-1.5 py-0.5 ${badgeClass(item.source)}`}>
+                <span className={`shrink-0 mt-0.5 text-[10px] font-semibold uppercase tracking-wide rounded-md px-1.5 py-0.5 ${badgeClass(item.source)}`}>
                   {item.source}
                 </span>
               ) : null}
-              {item.time ? <span className="shrink-0 text-xs text-slate-400 tabular-nums">{item.time}</span> : null}
-              <span className="truncate min-w-0 flex-1 text-sm text-slate-100">{item.title}</span>
+              {item.time ? <span className="shrink-0 mt-0.5 text-xs text-slate-400 tabular-nums">{item.time}</span> : null}
+              <span className="min-w-0 flex-1 text-sm text-slate-100 leading-snug line-clamp-2">{item.title}</span>
             </li>
           ))}
         </ul>

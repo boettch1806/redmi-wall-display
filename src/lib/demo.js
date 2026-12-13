@@ -50,21 +50,24 @@ export function demoForecast(now = new Date()) {
   const start = new Date(now);
   start.setMinutes(0, 0, 0);
   const conditions = ['cloudy', 'rainy', 'cloudy', 'partlycloudy', 'clear-night', 'clear-night'];
-  const temps = [7, 6, 5, 4, 3, 2];
-  for (let index = 0; index < 6; index += 1) {
+  for (let index = 0; index < 12; index += 1) {
     const time = new Date(start.getTime() + index * 60 * 60 * 1000);
+    const wet = index % 3 === 1;
     hourly.push({
-      condition: conditions[index],
+      condition: conditions[index % conditions.length],
       datetime: time.toISOString(),
-      temperature: temps[index],
-      precipitation_probability: index === 1 ? 60 : 5,
+      temperature: Math.round((8 - index * 0.4) * 10) / 10,
+      precipitation_probability: wet ? 60 : 10,
+      precipitation: wet ? 1.2 : 0,
+      wind_speed: 12 + (index % 6) * 2,
+      wind_bearing: (200 + index * 25) % 360,
     });
   }
   const daily = [];
-  const highs = [8, 7, 6, 4, 3];
-  const lows = [2, 1, -1, -2, 0];
-  const dayConditions = ['cloudy', 'rainy', 'partlycloudy', 'snowy', 'sunny'];
-  for (let index = 0; index < 5; index += 1) {
+  const highs = [8, 7, 6, 4, 3, 5, 6];
+  const lows = [2, 1, -1, -2, 0, 1, 2];
+  const dayConditions = ['cloudy', 'rainy', 'partlycloudy', 'snowy', 'sunny', 'cloudy', 'partlycloudy'];
+  for (let index = 0; index < 7; index += 1) {
     const day = new Date(now);
     day.setDate(day.getDate() + index);
     day.setHours(12, 0, 0, 0);
@@ -73,6 +76,9 @@ export function demoForecast(now = new Date()) {
       datetime: day.toISOString(),
       temperature: highs[index],
       templow: lows[index],
+      precipitation: index === 1 ? 4.2 : 0,
+      wind_speed: 14 + index,
+      wind_bearing: 220 + index * 15,
     });
   }
   return { hourly, daily };
@@ -83,6 +89,8 @@ export function demoWasteEvents(now = new Date()) {
     { start: isoDay(now, 1), end: isoDay(now, 2), summary: 'Papier', description: 'Bereitstellen bis 07:00 Uhr' },
     { start: isoDay(now, 4), end: isoDay(now, 5), summary: 'Grüngut' },
     { start: isoDay(now, 5), end: isoDay(now, 6), summary: 'Kehricht' },
+    { start: isoDay(now, 8), end: isoDay(now, 9), summary: 'Karton' },
+    { start: isoDay(now, 10), end: isoDay(now, 11), summary: 'Metall' },
   ];
 }
 
@@ -216,9 +224,15 @@ export function demoEntities(alarmState = 'disarmed') {
       friendly_name: 'Aquarium Skimmer',
       next_event: demoScheduleStamp(20),
     }),
+    [AIR_ENTITIES.pm1]: entity(AIR_ENTITIES.pm1, '2', { unit_of_measurement: 'μg/m³', device_class: 'pm1' }),
     [AIR_ENTITIES.pm25]: entity(AIR_ENTITIES.pm25, '2', { unit_of_measurement: 'μg/m³', device_class: 'pm25', friendly_name: 'Luftreiniger Feinstaub PM2.5' }),
+    [AIR_ENTITIES.pm10]: entity(AIR_ENTITIES.pm10, '3', { unit_of_measurement: 'μg/m³', device_class: 'pm10' }),
+    [AIR_ENTITIES.tvoc]: entity(AIR_ENTITIES.tvoc, '488', { unit_of_measurement: 'ppb' }),
     [AIR_ENTITIES.eco2]: entity(AIR_ENTITIES.eco2, '1076', { unit_of_measurement: 'ppm', device_class: 'carbon_dioxide', friendly_name: 'Luftreiniger eCO2' }),
+    [AIR_ENTITIES.temperature]: entity(AIR_ENTITIES.temperature, '24', { unit_of_measurement: '°C', device_class: 'temperature' }),
+    [AIR_ENTITIES.humidity]: entity(AIR_ENTITIES.humidity, '46', { unit_of_measurement: '%', device_class: 'humidity' }),
     [AIR_ENTITIES.filter]: entity(AIR_ENTITIES.filter, '35', { unit_of_measurement: '%', friendly_name: 'Luftreiniger Filter life' }),
+    [AIR_ENTITIES.filterType]: entity(AIR_ENTITIES.filterType, 'Breeze 360 Filter', {}),
     [AIR_ENTITIES.dishwasher]: entity(AIR_ENTITIES.dishwasher, 'Disconnected', { friendly_name: 'Dishwasher Connectivity state' }),
     'todo.einkaufsliste': entity('todo.einkaufsliste', '3', { friendly_name: 'Einkaufsliste' }),
     [NETWORK_CLIENTS[0].entityId]: entity(NETWORK_CLIENTS[0].entityId, '6', { friendly_name: 'CB Home Clients' }),
@@ -240,10 +254,10 @@ export function demoEntities(alarmState = 'disarmed') {
     [NEWS_ENTITIES[1]]: entity(NEWS_ENTITIES[1], 'FT · 13.12. 17:50 · Serbia steps up security · factory blasts', {}),
     [NEWS_ENTITIES[2]]: entity(NEWS_ENTITIES[2], 'Bloomberg · 13.12. 17:42 · Vietnam Air to Lease 19 Boeing Airplanes', {}),
     [NEWS_ENTITIES[3]]: entity(NEWS_ENTITIES[3], 'Bloomberg · 13.12. 17:00 · Wall Street Fears Deeper Washout', {}),
-    [NEWS_ENTITIES[4]]: entity(NEWS_ENTITIES[4], '–', {}),
-    [NEWS_ENTITIES[5]]: entity(NEWS_ENTITIES[5], '–', {}),
-    [NEWS_ENTITIES[6]]: entity(NEWS_ENTITIES[6], '–', {}),
-    [NEWS_ENTITIES[7]]: entity(NEWS_ENTITIES[7], '–', {}),
+    [NEWS_ENTITIES[4]]: entity(NEWS_ENTITIES[4], 'Bloomberg · 13.12. 16:54 · Mamdani Pushes for Higher Taxes on NYC Millionaires and a longer second clause that should wrap', {}),
+    [NEWS_ENTITIES[5]]: entity(NEWS_ENTITIES[5], 'FT · 13.12. 16:40 · Markets look through the latest inflation print', {}),
+    [NEWS_ENTITIES[6]]: entity(NEWS_ENTITIES[6], 'Bloomberg · 13.12. 16:12 · Shipping rates rise as the Red Sea route stays closed', {}),
+    [NEWS_ENTITIES[7]]: entity(NEWS_ENTITIES[7], 'FT · 13.12. 15:05 · Swiss watch exports slip for a third month', {}),
     'light.wohnzimmer': entity('light.wohnzimmer', 'on', {
       friendly_name: 'Wohnzimmer',
       brightness: 180,
