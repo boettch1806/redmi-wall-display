@@ -29,15 +29,6 @@ function entity(entityId, state, attributes = {}) {
   return { entity_id: entityId, state, attributes };
 }
 
-function demoScheduleStamp(hoursAhead) {
-  const date = new Date(Date.now() + hoursAhead * 60 * 60 * 1000);
-  const pad = (value) => String(value).padStart(2, '0');
-  const offset = -date.getTimezoneOffset();
-  const sign = offset >= 0 ? '+' : '-';
-  const abs = Math.abs(offset);
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:00${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
-}
-
 function isoDay(now, offset) {
   const date = new Date(now);
   date.setDate(date.getDate() + offset);
@@ -214,16 +205,6 @@ export function demoEntities(alarmState = 'disarmed') {
     [GUEST_DEVICE_ENTITY_ID]: entity(GUEST_DEVICE_ENTITY_ID, '2', { unit_of_measurement: 'devices', friendly_name: 'Besuch Gäste-Geräte' }),
     [AQUARIUM_OUTLETS[0].switchId]: entity(AQUARIUM_OUTLETS[0].switchId, 'on', { friendly_name: 'Output 0' }),
     [AQUARIUM_OUTLETS[1].switchId]: entity(AQUARIUM_OUTLETS[1].switchId, 'off', { friendly_name: 'Output 1' }),
-    [AQUARIUM_OUTLETS[0].powerId]: entity(AQUARIUM_OUTLETS[0].powerId, '1.9', { unit_of_measurement: 'W', device_class: 'power' }),
-    [AQUARIUM_OUTLETS[1].powerId]: entity(AQUARIUM_OUTLETS[1].powerId, '0', { unit_of_measurement: 'W', device_class: 'power' }),
-    [AQUARIUM_OUTLETS[0].scheduleId]: entity(AQUARIUM_OUTLETS[0].scheduleId, 'on', {
-      friendly_name: 'Aquarium CO2',
-      next_event: demoScheduleStamp(4),
-    }),
-    [AQUARIUM_OUTLETS[1].scheduleId]: entity(AQUARIUM_OUTLETS[1].scheduleId, 'off', {
-      friendly_name: 'Aquarium Skimmer',
-      next_event: demoScheduleStamp(20),
-    }),
     [AIR_ENTITIES.pm1]: entity(AIR_ENTITIES.pm1, '2', { unit_of_measurement: 'μg/m³', device_class: 'pm1' }),
     [AIR_ENTITIES.pm25]: entity(AIR_ENTITIES.pm25, '2', { unit_of_measurement: 'μg/m³', device_class: 'pm25', friendly_name: 'Luftreiniger Feinstaub PM2.5' }),
     [AIR_ENTITIES.pm10]: entity(AIR_ENTITIES.pm10, '3', { unit_of_measurement: 'μg/m³', device_class: 'pm10' }),

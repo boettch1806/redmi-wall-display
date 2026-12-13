@@ -94,16 +94,12 @@ export const AQUARIUM_OUTLETS = [
     id: 'co2',
     label: 'CO₂',
     switchId: 'switch.shellypstripg4_98a3167b9eac_output_0',
-    powerId: 'sensor.shellypstripg4_98a3167b9eac_output_0_leistung',
-    scheduleId: 'schedule.aquarium_co2',
     faultId: 'input_boolean.aquarium_co2_storung',
   },
   {
     id: 'skimmer',
     label: 'Skimmer',
     switchId: 'switch.shellypstripg4_98a3167b9eac_output_1',
-    powerId: 'sensor.shellypstripg4_98a3167b9eac_output_1_leistung',
-    scheduleId: 'schedule.aquarium_skimmer',
     faultId: 'input_boolean.aquarium_skimmer_storung',
   },
 ];
