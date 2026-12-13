@@ -7,25 +7,53 @@ import {
 } from 'home-assistant-js-websocket';
 import { retryDelayMs } from '../lib/backoff.js';
 import { readClimate } from '../lib/climate.js';
-import { applyDemoService, demoAlarmState, demoEntities, demoRejects, finishDemoArm, isDemoMode } from '../lib/demo.js';
+import {
+  applyDemoService,
+  applyDemoTodo,
+  demoAlarmState,
+  demoEntities,
+  demoForecast,
+  demoRejects,
+  demoTodos,
+  demoWasteEvents,
+  finishDemoArm,
+  isDemoMode,
+} from '../lib/demo.js';
+import { attachFeeds } from '../lib/feeds.js';
 import { describeHaError } from '../lib/haError.js';
+import { buildHousehold } from '../lib/household.js';
 import { EMPTY_BOARD } from '../lib/lights.js';
 import {
   alarmSignature,
   boardSignature,
   buildDashboardModel,
   climateSignature,
+  householdSignature,
   listSignature,
   sceneSignature,
   weatherSignature,
 } from '../lib/model.js';
+import { normalizeTodoItems } from '../lib/shopping.js';
 import { buildVacuum, vacuumSignature } from '../lib/vacuum.js';
 import { EMPTY_REGISTRY, loadRegistrySnapshot } from '../lib/registries.js';
 
+const EMPTY_HOUSEHOLD = buildHousehold({});
+const IDLE_FORECAST = { status: 'idle', hourly: [], daily: [] };
+const IDLE_CALENDAR = { status: 'idle', events: [] };
+const IDLE_SHOPPING = { status: 'idle', items: [] };
+
 function demoBundle() {
   const search = typeof window === 'undefined' ? '' : window.location.search || '';
+  const now = new Date();
   const entities = demoEntities(demoAlarmState(search));
-  return { entities, model: buildDashboardModel(entities, EMPTY_REGISTRY), reject: demoRejects(search) };
+  return {
+    entities,
+    model: buildDashboardModel(entities, EMPTY_REGISTRY),
+    reject: demoRejects(search),
+    forecast: demoForecast(now),
+    events: demoWasteEvents(now),
+    todos: demoTodos(),
+  };
 }
 
 export function useHomeAssistant(haUrl, haToken) {
@@ -46,11 +74,23 @@ export function useHomeAssistant(haUrl, haToken) {
   const [alarm, setAlarm] = useState(demo ? demo.model.alarm : null);
   const [climate, setClimate] = useState(demo ? demo.model.climate : () => readClimate({}));
   const [vacuum, setVacuum] = useState(demo ? demo.model.vacuum : () => buildVacuum({}));
+  const [household, setHousehold] = useState(demo ? demo.model.household : EMPTY_HOUSEHOLD);
+  const [forecast, setForecast] = useState(
+    demo ? { status: 'ready', hourly: demo.forecast.hourly, daily: demo.forecast.daily } : IDLE_FORECAST
+  );
+  const [calendar, setCalendar] = useState(
+    demo ? { status: 'ready', events: demo.events } : IDLE_CALENDAR
+  );
+  const [shopping, setShopping] = useState(
+    demo ? { status: 'ready', items: demo.todos } : IDLE_SHOPPING
+  );
 
   const connRef = useRef(null);
   const entitiesRef = useRef(demo ? demo.entities : {});
   const registryRef = useRef(EMPTY_REGISTRY);
   const invokeRef = useRef(null);
+  const refreshTodoRef = useRef(null);
+  const todoRef = useRef(demo ? demo.todos : []);
 
   const publishModel = useCallback((next) => {
     setBoard(next.board);
@@ -60,12 +100,16 @@ export function useHomeAssistant(haUrl, haToken) {
     setAlarm(next.alarm);
     setClimate(next.climate);
     setVacuum(next.vacuum);
+    setHousehold(next.household);
   }, []);
 
   if (demo && !invokeRef.current) {
     invokeRef.current = (domain, service, data) => {
       if (!demo.reject) {
-        if (domain === 'alarm_control_panel') applyDemoService(entitiesRef.current, domain, service);
+        if (domain === 'todo') {
+          todoRef.current = applyDemoTodo(todoRef.current, service, data);
+          setShopping({ status: 'ready', items: todoRef.current });
+        } else if (domain === 'alarm_control_panel') applyDemoService(entitiesRef.current, domain, service);
         else applyDemoService(entitiesRef.current, domain, service, data);
       }
       publishModel(buildDashboardModel(entitiesRef.current, EMPTY_REGISTRY));
@@ -110,6 +154,11 @@ export function useHomeAssistant(haUrl, haToken) {
       setAlarm(null);
       setClimate(readClimate({}));
       setVacuum(buildVacuum({}));
+      setHousehold(EMPTY_HOUSEHOLD);
+      setForecast(IDLE_FORECAST);
+      setCalendar(IDLE_CALENDAR);
+      setShopping(IDLE_SHOPPING);
+      refreshTodoRef.current = null;
       connRef.current = null;
       entitiesRef.current = {};
       registryRef.current = EMPTY_REGISTRY;
@@ -124,19 +173,24 @@ export function useHomeAssistant(haUrl, haToken) {
     let attempt = 0;
     let connecting = false;
     let loadGen = 0;
-    const signatures = { board: '', sonos: '', scenes: '', weather: '', alarm: '', climate: '', vacuum: '' };
+    const signatures = { board: '', sonos: '', scenes: '', weather: '', alarm: '', climate: '', vacuum: '', household: '' };
 
     invokeRef.current = (domain, service, data, target) => {
       const connection = connRef.current;
       if (!connection?.connected) {
         return Promise.reject(Object.assign(new Error('offline'), { code: 'offline' }));
       }
-      return callService(connection, domain, service, data, target).catch((err) => {
-        const code = typeof err === 'number' ? err : err?.code;
-        // Domain and service only. `data` can contain an alarm code and must not be logged.
-        if (code !== 3) console.error('Dienstaufruf fehlgeschlagen', domain, service);
-        return Promise.reject(err);
-      });
+      return callService(connection, domain, service, data, target)
+        .then((result) => {
+          if (domain === 'todo') refreshTodoRef.current?.();
+          return result;
+        })
+        .catch((err) => {
+          const code = typeof err === 'number' ? err : err?.code;
+          // Domain and service only. `data` can contain an alarm code and must not be logged.
+          if (code !== 3) console.error('Dienstaufruf fehlgeschlagen', domain, service);
+          return Promise.reject(err);
+        });
     };
 
     const publish = () => {
@@ -177,9 +231,19 @@ export function useHomeAssistant(haUrl, haToken) {
         signatures.vacuum = nextVacuum;
         setVacuum(next.vacuum);
       }
+      const nextHousehold = householdSignature(next.household);
+      if (nextHousehold !== signatures.household) {
+        signatures.household = nextHousehold;
+        setHousehold(next.household);
+      }
     };
 
+    let stopFeeds = () => {};
+
     const closeConn = () => {
+      stopFeeds();
+      stopFeeds = () => {};
+      refreshTodoRef.current = null;
       if (unsub) {
         try {
           unsub();
@@ -281,6 +345,21 @@ export function useHomeAssistant(haUrl, haToken) {
           throw subErr;
         }
         loadRegistries(next);
+        setForecast({ status: 'loading', hourly: [], daily: [] });
+        setCalendar({ status: 'loading', events: [] });
+        setShopping({ status: 'loading', items: [] });
+        const feeds = attachFeeds(next, {
+          onHourly: (hourly) => setForecast((current) => ({ ...current, status: 'ready', hourly })),
+          onDaily: (daily) => setForecast((current) => ({ ...current, status: 'ready', daily })),
+          onForecastMissing: () =>
+            setForecast((current) => (current.status === 'ready' ? current : { ...current, status: 'error' })),
+          onEvents: (events) => setCalendar({ status: 'ready', events }),
+          onCalendarMissing: () => setCalendar({ status: 'missing', events: [] }),
+          onTodo: (items) => setShopping({ status: 'ready', items: normalizeTodoItems(items) }),
+          onTodoMissing: () => setShopping({ status: 'missing', items: [] }),
+        });
+        stopFeeds = feeds.stop;
+        refreshTodoRef.current = () => feeds.refreshTodo();
       } catch (err) {
         if (!alive) return;
         attempt += 1;
@@ -338,5 +417,22 @@ export function useHomeAssistant(haUrl, haToken) {
     };
   }, [haUrl, haToken]);
 
-  return { status, errorMsg, board, sonos, scenes, weather, alarm, climate, vacuum, call, invoke, readEntity };
+  return {
+    status,
+    errorMsg,
+    board,
+    sonos,
+    scenes,
+    weather,
+    alarm,
+    climate,
+    vacuum,
+    household,
+    forecast,
+    calendar,
+    shopping,
+    call,
+    invoke,
+    readEntity,
+  };
 }

@@ -1,5 +1,6 @@
-import { ALARM_ENTITY_ID } from '../constants.js';
+import { ALARM_ENTITY_ID, WEATHER_ENTITY_ID } from '../constants.js';
 import { readClimate } from './climate.js';
+import { buildHousehold, householdSignature } from './household.js';
 import { buildVacuum } from './vacuum.js';
 import { buildLightBoard, EMPTY_BOARD } from './lights.js';
 import { selectSonosPlayers } from './sonos.js';
@@ -116,15 +117,18 @@ export function buildDashboardModel(entityMap, registry = EMPTY_REGISTRY) {
     }
   }
 
+  const preferred = entityMap?.[WEATHER_ENTITY_ID] || null;
+
   return {
     board: lights.length ? buildLightBoard(lights, registry) : EMPTY_BOARD,
     sonos: selectSonosPlayers(players, registry),
     scenes: annotateScenes(scenes, registry),
-    weather: weather || fallbackWeather,
+    weather: preferred || weather || fallbackWeather,
     alarm: snapshotAlarm(entityMap?.[ALARM_ENTITY_ID]),
     climate: readClimate(entityMap),
     vacuum: buildVacuum(entityMap),
+    household: buildHousehold(entityMap),
   };
 }
 
-export { EMPTY_BOARD, EMPTY_REGISTRY };
+export { EMPTY_BOARD, EMPTY_REGISTRY, householdSignature };

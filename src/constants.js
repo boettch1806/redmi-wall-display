@@ -56,6 +56,104 @@ export const VACUUM_SHORTCUTS = [
 
 export const QUICK_SCENE_LIMIT = 6;
 
+export const WEATHER_ENTITY_ID = 'weather.forecast_home_2';
+export const FORECAST_HOURS = 6;
+export const FORECAST_DAYS = 5;
+
+export const DOOR_ENTITY_ID = 'binary_sensor.aqara_door_and_window_sensor_tur';
+export const SMOKE_ENTITY_ID = 'binary_sensor.aqara_smart_smoke_detector_eu_rauch';
+
+export const BATTERY_THRESHOLD_ENTITY_ID = 'input_number.batterie_warnschwelle';
+export const DEFAULT_BATTERY_THRESHOLD = 20;
+// Always checked. Other `device_class: battery` percent sensors are added automatically.
+export const BATTERY_ENTITIES = [
+  'sensor.hue_dimmer_wohnzimmer_batterie',
+  'sensor.hue_dimmer_signe_batterie',
+  'sensor.hue_dimmer_switch_schlafzimmer_batterie',
+  'sensor.hue_dimmer_kronleuchter_batterie',
+];
+// Shown on the vacuum tile, so a low vacuum battery is not repeated in the strip.
+export const BATTERY_EXCLUDE = [VACUUM_SENSORS.battery];
+
+export const UNIFI_DEVICES = [
+  { entityId: 'sensor.cloud_gateway_fiber_zustand', label: 'Gateway' },
+  { entityId: 'sensor.express_7_zustand', label: 'Express 7' },
+  { entityId: 'sensor.usw_flex_2_5g_5_zustand', label: 'Flex' },
+];
+
+export const PEOPLE = [
+  { entityId: 'person.christian_boettger', label: 'Christian' },
+  { entityId: 'person.patty', label: 'Patty' },
+];
+export const ANYONE_HOME_ENTITY_ID = 'binary_sensor.jemand_zuhause';
+export const GUEST_MODE_ENTITY_ID = 'input_boolean.besuch';
+export const GUEST_DEVICE_ENTITY_ID = 'sensor.besuch_gaeste_geraete';
+
+export const AQUARIUM_OUTLETS = [
+  {
+    id: 'co2',
+    label: 'CO₂',
+    switchId: 'switch.shellypstripg4_98a3167b9eac_output_0',
+    powerId: 'sensor.shellypstripg4_98a3167b9eac_output_0_leistung',
+    scheduleId: 'schedule.aquarium_co2',
+    faultId: 'input_boolean.aquarium_co2_storung',
+  },
+  {
+    id: 'skimmer',
+    label: 'Skimmer',
+    switchId: 'switch.shellypstripg4_98a3167b9eac_output_1',
+    powerId: 'sensor.shellypstripg4_98a3167b9eac_output_1_leistung',
+    scheduleId: 'schedule.aquarium_skimmer',
+    faultId: 'input_boolean.aquarium_skimmer_storung',
+  },
+];
+export const AQUARIUM_PUMP_FAULT = 'input_boolean.aquarium_pumpe_storung';
+
+export const AIR_ENTITIES = {
+  pm25: 'sensor.electrolux_luftreiniger_pm2_5',
+  eco2: 'sensor.electrolux_luftreiniger_eco2',
+  filter: 'sensor.electrolux_luftreiniger_filterlife',
+  dishwasher: 'sensor.electrolux_dishwasher_connectivitystate',
+};
+
+export const SHOPPING_LIST_ENTITY_ID = 'todo.einkaufsliste';
+
+export const NETWORK_CLIENTS = [
+  { entityId: 'sensor.cb_home_clients', label: 'CB Home' },
+  { entityId: 'sensor.cb_guest_clients', label: 'CB Gast' },
+  { entityId: 'sensor.ql_18837_clients', label: 'QL-18837' },
+  { entityId: 'sensor.quickline_16209_clients', label: 'Quickline' },
+];
+export const NEW_GUEST_DEVICES_ENTITY_ID = 'counter.unifi_neue_gerate_im_gastnetz';
+
+export const WASTE_CALENDAR_ENTITY_ID = 'calendar.abfuhrkalender_oberwil';
+export const WASTE_SENSORS = {
+  nextDate: 'sensor.nachste_abfuhr',
+  nextTypes: 'sensor.nachste_abfuhr_arten',
+  tomorrow: 'sensor.abfuhr_morgen',
+};
+export const WASTE_LOOKAHEAD_DAYS = 7;
+
+export const MARKET_ENTITIES = {
+  btc: 'input_text.markt_btc_chf',
+  view: 'input_text.markt_einschatzung',
+  signals: 'input_text.markt_signale',
+  spacex: 'input_text.markt_spacex',
+  anthropic: 'input_text.markt_anthropic',
+  updated: 'input_text.markt_stand',
+};
+
+export const NEWS_ENTITIES = [
+  'input_text.news_1',
+  'input_text.news_2',
+  'input_text.news_3',
+  'input_text.news_4',
+  'input_text.news_5',
+  'input_text.news_6',
+  'input_text.news_7',
+  'input_text.news_8',
+];
+
 export function readStoredConfig() {
   try {
     return {

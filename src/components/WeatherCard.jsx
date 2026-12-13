@@ -18,12 +18,18 @@ const ICON_CLASS = {
   cloud: 'text-slate-200',
 };
 
+export function WeatherIcon({ state, className }) {
+  const kind = weatherIconKind(state);
+  const Icon = ICONS[kind] || Sun;
+  return <Icon className={`${ICON_CLASS[kind] || ICON_CLASS.sun} ${className || 'w-6 h-6'}`} aria-hidden="true" />;
+}
+
 export function WeatherCard({ entity }) {
   const kind = weatherIconKind(entity?.state);
   const Icon = ICONS[kind] || Sun;
   const temperature = entity?.attributes?.temperature;
   return (
-    <div className="bg-white/[0.05] border border-white/10 rounded-2xl p-4 mb-6 flex items-center justify-between gap-3">
+    <div className="bg-white/[0.05] border border-white/10 rounded-2xl p-4 mb-4 flex items-center justify-between gap-3">
       <div className="min-w-0">
         <div className="text-sm uppercase tracking-wider text-slate-400 truncate">
           {entity ? friendlyName(entity) : 'Wetter'}

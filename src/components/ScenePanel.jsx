@@ -1,19 +1,15 @@
 import { Sparkles, Star } from 'lucide-react';
 import { friendlyName } from '../lib/names.js';
 
-export function ScenePanel({ scenes, onActivate, onUnpin, onBrowse }) {
+export function ScenePanel({ scenes, onActivate, onUnpin }) {
+  if (!scenes.length) return null;
   return (
     <div>
       <div className="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
         <Sparkles className="w-4 h-4 text-amber-400" />
         Schnelle Szenen
       </div>
-      {scenes.length === 0 ? (
-        <p className="text-sm text-slate-400 mb-3">
-          Keine Favoriten. Über «Alle Szenen» Szenen anpinnen.
-        </p>
-      ) : (
-        <div className="grid grid-cols-2 gap-2 mb-2">
+      <div className="grid grid-cols-2 gap-2">
           {scenes.map((scene) => {
             const name = friendlyName(scene.entity);
             return (
@@ -41,14 +37,6 @@ export function ScenePanel({ scenes, onActivate, onUnpin, onBrowse }) {
             );
           })}
         </div>
-      )}
-      <button
-        type="button"
-        onClick={onBrowse}
-        className="w-full p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-sm font-semibold"
-      >
-        Alle Szenen
-      </button>
     </div>
   );
 }

@@ -1,7 +1,112 @@
-import { ALARM_ENTITY_ID, VACUUM_ENTITY_ID, VACUUM_ROOMS, VACUUM_SENSORS, VACUUM_SHORTCUTS } from '../constants.js';
+import {
+  AIR_ENTITIES,
+  ALARM_ENTITY_ID,
+  ANYONE_HOME_ENTITY_ID,
+  AQUARIUM_OUTLETS,
+  AQUARIUM_PUMP_FAULT,
+  BATTERY_ENTITIES,
+  BATTERY_THRESHOLD_ENTITY_ID,
+  DOOR_ENTITY_ID,
+  GUEST_DEVICE_ENTITY_ID,
+  GUEST_MODE_ENTITY_ID,
+  MARKET_ENTITIES,
+  NETWORK_CLIENTS,
+  NEW_GUEST_DEVICES_ENTITY_ID,
+  NEWS_ENTITIES,
+  PEOPLE,
+  SMOKE_ENTITY_ID,
+  UNIFI_DEVICES,
+  VACUUM_ENTITY_ID,
+  VACUUM_ROOMS,
+  VACUUM_SENSORS,
+  VACUUM_SHORTCUTS,
+  WASTE_CALENDAR_ENTITY_ID,
+  WASTE_SENSORS,
+  WEATHER_ENTITY_ID,
+} from '../constants.js';
 
 function entity(entityId, state, attributes = {}) {
   return { entity_id: entityId, state, attributes };
+}
+
+function demoScheduleStamp(hoursAhead) {
+  const date = new Date(Date.now() + hoursAhead * 60 * 60 * 1000);
+  const pad = (value) => String(value).padStart(2, '0');
+  const offset = -date.getTimezoneOffset();
+  const sign = offset >= 0 ? '+' : '-';
+  const abs = Math.abs(offset);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:00${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
+}
+
+function isoDay(now, offset) {
+  const date = new Date(now);
+  date.setDate(date.getDate() + offset);
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+export function demoForecast(now = new Date()) {
+  const hourly = [];
+  const start = new Date(now);
+  start.setMinutes(0, 0, 0);
+  const conditions = ['cloudy', 'rainy', 'cloudy', 'partlycloudy', 'clear-night', 'clear-night'];
+  const temps = [7, 6, 5, 4, 3, 2];
+  for (let index = 0; index < 6; index += 1) {
+    const time = new Date(start.getTime() + index * 60 * 60 * 1000);
+    hourly.push({
+      condition: conditions[index],
+      datetime: time.toISOString(),
+      temperature: temps[index],
+      precipitation_probability: index === 1 ? 60 : 5,
+    });
+  }
+  const daily = [];
+  const highs = [8, 7, 6, 4, 3];
+  const lows = [2, 1, -1, -2, 0];
+  const dayConditions = ['cloudy', 'rainy', 'partlycloudy', 'snowy', 'sunny'];
+  for (let index = 0; index < 5; index += 1) {
+    const day = new Date(now);
+    day.setDate(day.getDate() + index);
+    day.setHours(12, 0, 0, 0);
+    daily.push({
+      condition: dayConditions[index],
+      datetime: day.toISOString(),
+      temperature: highs[index],
+      templow: lows[index],
+    });
+  }
+  return { hourly, daily };
+}
+
+export function demoWasteEvents(now = new Date()) {
+  return [
+    { start: isoDay(now, 1), end: isoDay(now, 2), summary: 'Papier', description: 'Bereitstellen bis 07:00 Uhr' },
+    { start: isoDay(now, 4), end: isoDay(now, 5), summary: 'Grüngut' },
+    { start: isoDay(now, 5), end: isoDay(now, 6), summary: 'Kehricht' },
+  ];
+}
+
+export function demoTodos() {
+  return [
+    { uid: 'demo-milch', summary: 'Milch', status: 'needs_action' },
+    { uid: 'demo-brot', summary: 'Brot', status: 'needs_action' },
+    { uid: 'demo-kaffee', summary: 'Kaffee', status: 'needs_action' },
+  ];
+}
+
+export function applyDemoTodo(items, service, data) {
+  const list = Array.isArray(items) ? items.map((item) => ({ ...item })) : [];
+  if (service === 'add_item') {
+    const summary = String(data?.item || data?.summary || '').trim();
+    if (!summary) return list;
+    list.push({ uid: `demo-${list.length + 1}-${summary.toLowerCase()}`, summary, status: 'needs_action' });
+    return list;
+  }
+  if (service === 'update_item') {
+    const uid = data?.item;
+    return list.map((item) => (item.uid === uid ? { ...item, status: data?.status || item.status } : item));
+  }
+  return list;
 }
 
 const DEMO_ALARM_STATES = new Set([
@@ -60,6 +165,85 @@ export function demoEntities(alarmState = 'disarmed') {
       friendly_name: 'Zuhause',
       temperature: 6,
     }),
+    [WEATHER_ENTITY_ID]: entity(WEATHER_ENTITY_ID, 'cloudy', {
+      friendly_name: 'Home',
+      temperature: 8.2,
+      temperature_unit: '°C',
+    }),
+    [DOOR_ENTITY_ID]: entity(DOOR_ENTITY_ID, 'off', { device_class: 'door', friendly_name: 'Wohnungstür' }),
+    [SMOKE_ENTITY_ID]: entity(SMOKE_ENTITY_ID, 'off', { device_class: 'smoke', friendly_name: 'Rauchmelder Wohnzimmer Rauch' }),
+    [BATTERY_THRESHOLD_ENTITY_ID]: entity(BATTERY_THRESHOLD_ENTITY_ID, '20.0', { unit_of_measurement: '%' }),
+    [BATTERY_ENTITIES[0]]: entity(BATTERY_ENTITIES[0], '80', {
+      device_class: 'battery',
+      unit_of_measurement: '%',
+      friendly_name: 'Hue dimmer Wohnzimmer Batterie',
+    }),
+    [BATTERY_ENTITIES[1]]: entity(BATTERY_ENTITIES[1], '4', {
+      device_class: 'battery',
+      unit_of_measurement: '%',
+      friendly_name: 'Hue dimmer Büro Batterie',
+    }),
+    [BATTERY_ENTITIES[2]]: entity(BATTERY_ENTITIES[2], '76', {
+      device_class: 'battery',
+      unit_of_measurement: '%',
+      friendly_name: 'Hue dimmer switch Schlafzimmer Batterie',
+    }),
+    [BATTERY_ENTITIES[3]]: entity(BATTERY_ENTITIES[3], '64', {
+      device_class: 'battery',
+      unit_of_measurement: '%',
+      friendly_name: 'Hue dimmer Kronleuchter Batterie',
+    }),
+    'input_boolean.aquarium_co2_storung': entity('input_boolean.aquarium_co2_storung', 'off', { friendly_name: 'Aquarium CO2 Störung' }),
+    'input_boolean.aquarium_skimmer_storung': entity('input_boolean.aquarium_skimmer_storung', 'off', { friendly_name: 'Aquarium Skimmer Störung' }),
+    [AQUARIUM_PUMP_FAULT]: entity(AQUARIUM_PUMP_FAULT, 'off', { friendly_name: 'Aquarium Pumpe Störung' }),
+    [UNIFI_DEVICES[0].entityId]: entity(UNIFI_DEVICES[0].entityId, 'connected', { friendly_name: 'Cloud Gateway Fiber Zustand' }),
+    [UNIFI_DEVICES[1].entityId]: entity(UNIFI_DEVICES[1].entityId, 'connected', { friendly_name: 'Express 7 Zustand' }),
+    [UNIFI_DEVICES[2].entityId]: entity(UNIFI_DEVICES[2].entityId, 'connected', { friendly_name: 'USW Flex 2.5G 5 Zustand' }),
+    [PEOPLE[0].entityId]: entity(PEOPLE[0].entityId, 'home', { friendly_name: 'Christian Boettger' }),
+    [PEOPLE[1].entityId]: entity(PEOPLE[1].entityId, 'not_home', { friendly_name: 'Patty' }),
+    [ANYONE_HOME_ENTITY_ID]: entity(ANYONE_HOME_ENTITY_ID, 'on', { device_class: 'presence', friendly_name: 'Jemand zuhause' }),
+    [GUEST_MODE_ENTITY_ID]: entity(GUEST_MODE_ENTITY_ID, 'off', { friendly_name: 'Besuch' }),
+    [GUEST_DEVICE_ENTITY_ID]: entity(GUEST_DEVICE_ENTITY_ID, '2', { unit_of_measurement: 'devices', friendly_name: 'Besuch Gäste-Geräte' }),
+    [AQUARIUM_OUTLETS[0].switchId]: entity(AQUARIUM_OUTLETS[0].switchId, 'on', { friendly_name: 'Output 0' }),
+    [AQUARIUM_OUTLETS[1].switchId]: entity(AQUARIUM_OUTLETS[1].switchId, 'off', { friendly_name: 'Output 1' }),
+    [AQUARIUM_OUTLETS[0].powerId]: entity(AQUARIUM_OUTLETS[0].powerId, '1.9', { unit_of_measurement: 'W', device_class: 'power' }),
+    [AQUARIUM_OUTLETS[1].powerId]: entity(AQUARIUM_OUTLETS[1].powerId, '0', { unit_of_measurement: 'W', device_class: 'power' }),
+    [AQUARIUM_OUTLETS[0].scheduleId]: entity(AQUARIUM_OUTLETS[0].scheduleId, 'on', {
+      friendly_name: 'Aquarium CO2',
+      next_event: demoScheduleStamp(4),
+    }),
+    [AQUARIUM_OUTLETS[1].scheduleId]: entity(AQUARIUM_OUTLETS[1].scheduleId, 'off', {
+      friendly_name: 'Aquarium Skimmer',
+      next_event: demoScheduleStamp(20),
+    }),
+    [AIR_ENTITIES.pm25]: entity(AIR_ENTITIES.pm25, '2', { unit_of_measurement: 'μg/m³', device_class: 'pm25', friendly_name: 'Luftreiniger Feinstaub PM2.5' }),
+    [AIR_ENTITIES.eco2]: entity(AIR_ENTITIES.eco2, '1076', { unit_of_measurement: 'ppm', device_class: 'carbon_dioxide', friendly_name: 'Luftreiniger eCO2' }),
+    [AIR_ENTITIES.filter]: entity(AIR_ENTITIES.filter, '35', { unit_of_measurement: '%', friendly_name: 'Luftreiniger Filter life' }),
+    [AIR_ENTITIES.dishwasher]: entity(AIR_ENTITIES.dishwasher, 'Disconnected', { friendly_name: 'Dishwasher Connectivity state' }),
+    'todo.einkaufsliste': entity('todo.einkaufsliste', '3', { friendly_name: 'Einkaufsliste' }),
+    [NETWORK_CLIENTS[0].entityId]: entity(NETWORK_CLIENTS[0].entityId, '6', { friendly_name: 'CB Home Clients' }),
+    [NETWORK_CLIENTS[1].entityId]: entity(NETWORK_CLIENTS[1].entityId, '0', { friendly_name: 'CB Guest Clients' }),
+    [NETWORK_CLIENTS[2].entityId]: entity(NETWORK_CLIENTS[2].entityId, '9', { friendly_name: 'QL-18837 Clients' }),
+    [NETWORK_CLIENTS[3].entityId]: entity(NETWORK_CLIENTS[3].entityId, '6', { friendly_name: 'Quickline-16209 Clients' }),
+    [NEW_GUEST_DEVICES_ENTITY_ID]: entity(NEW_GUEST_DEVICES_ENTITY_ID, '0', { friendly_name: 'UniFi neue Geräte im Gastnetz' }),
+    [WASTE_CALENDAR_ENTITY_ID]: entity(WASTE_CALENDAR_ENTITY_ID, 'off', { friendly_name: 'Abfuhrkalender Oberwil' }),
+    [WASTE_SENSORS.nextDate]: entity(WASTE_SENSORS.nextDate, '2026-12-17', {}),
+    [WASTE_SENSORS.nextTypes]: entity(WASTE_SENSORS.nextTypes, 'Grüngut', {}),
+    [WASTE_SENSORS.tomorrow]: entity(WASTE_SENSORS.tomorrow, 'keine', {}),
+    [MARKET_ENTITIES.btc]: entity(MARKET_ENTITIES.btc, "78'450", {}),
+    [MARKET_ENTITIES.view]: entity(MARKET_ENTITIES.view, 'Abwarten', {}),
+    [MARKET_ENTITIES.signals]: entity(MARKET_ENTITIES.signals, '1/6', {}),
+    [MARKET_ENTITIES.spacex]: entity(MARKET_ENTITIES.spacex, 'Starship: nächstes Fenster offen', {}),
+    [MARKET_ENTITIES.anthropic]: entity(MARKET_ENTITIES.anthropic, 'Keine neue Runde', {}),
+    [MARKET_ENTITIES.updated]: entity(MARKET_ENTITIES.updated, 'Abend', {}),
+    [NEWS_ENTITIES[0]]: entity(NEWS_ENTITIES[0], 'Bloomberg · 13.12. 19:30 · Israel’s Eisenkot Plans to Visit Trump at Mar-a-Lago Next Week', {}),
+    [NEWS_ENTITIES[1]]: entity(NEWS_ENTITIES[1], 'FT · 13.12. 17:50 · Serbia steps up security · factory blasts', {}),
+    [NEWS_ENTITIES[2]]: entity(NEWS_ENTITIES[2], 'Bloomberg · 13.12. 17:42 · Vietnam Air to Lease 19 Boeing Airplanes', {}),
+    [NEWS_ENTITIES[3]]: entity(NEWS_ENTITIES[3], 'Bloomberg · 13.12. 17:00 · Wall Street Fears Deeper Washout', {}),
+    [NEWS_ENTITIES[4]]: entity(NEWS_ENTITIES[4], '–', {}),
+    [NEWS_ENTITIES[5]]: entity(NEWS_ENTITIES[5], '–', {}),
+    [NEWS_ENTITIES[6]]: entity(NEWS_ENTITIES[6], '–', {}),
+    [NEWS_ENTITIES[7]]: entity(NEWS_ENTITIES[7], '–', {}),
     'light.wohnzimmer': entity('light.wohnzimmer', 'on', {
       friendly_name: 'Wohnzimmer',
       brightness: 180,
@@ -146,6 +330,16 @@ export function applyDemoService(entities, domain, service, data) {
       next.attributes.delay = 30;
     } else return;
     entities[ALARM_ENTITY_ID] = next;
+    return;
+  }
+
+  if (domain === 'switch' || domain === 'input_boolean') {
+    const entityId = typeof data?.entity_id === 'string' ? data.entity_id : '';
+    replaceEntity(entities, entityId, (next) => {
+      if (service === 'turn_on') next.state = 'on';
+      else if (service === 'turn_off') next.state = 'off';
+      else if (service === 'toggle') next.state = next.state === 'on' ? 'off' : 'on';
+    });
     return;
   }
 
