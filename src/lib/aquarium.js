@@ -23,16 +23,15 @@ export function formatPower(value) {
   return text == null ? null : `${text} W`;
 }
 
-export function nextChangeLabel(on, nextEvent, now) {
+export function nextChangeLabel(_on, nextEvent, now) {
   const when = parseHaDate(nextEvent);
   if (!when || when.getTime() < now.getTime() - 60_000) return null;
-  const prefix = on === true ? 'bis' : on === false ? 'ab' : 'um';
   const clock = formatHour(when);
   const diff = dayDiff(when, now);
-  if (diff === 0) return `${prefix} ${clock}`;
-  if (diff === 1) return `${prefix} morgen ${clock}`;
-  if (diff > 1 && diff < 8) return `${prefix} ${formatDay(when)} ${clock}`;
-  return `${prefix} ${clock}`;
+  if (diff === 0) return clock;
+  if (diff === 1) return `morgen ${clock}`;
+  if (diff > 1 && diff < 8) return `${formatDay(when)} ${clock}`;
+  return clock;
 }
 
 export function buildAquarium(entityMap) {
