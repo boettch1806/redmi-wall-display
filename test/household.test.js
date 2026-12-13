@@ -18,7 +18,7 @@ import {
   WEATHER_ENTITY_ID,
 } from '../src/constants.js';
 import { buildAir, dishwasherView } from '../src/lib/air.js';
-import { buildAquarium, formatPower, nextChangeLabel } from '../src/lib/aquarium.js';
+import { buildAquarium } from '../src/lib/aquarium.js';
 import { batteryShortName, buildAttention } from '../src/lib/attention.js';
 import { calendarRange, parseHaDate } from '../src/lib/datetime.js';
 import { applyDemoService, applyDemoTodo, demoEntities, demoTodos } from '../src/lib/demo.js';
@@ -182,30 +182,22 @@ test('forecast keeps the next hours and days and flags frost', () => {
   );
 });
 
-test('aquarium formats power and the next schedule change', () => {
-  assert.equal(formatPower(1.9), '1.9 W');
-  assert.equal(formatPower(0), '0 W');
-  assert.equal(formatPower(null), null);
-  assert.equal(parseHaDate('2026-12-13 20:30:00+01:00').toISOString(), '2026-12-13T19:30:00.000Z');
-  assert.equal(nextChangeLabel(true, new Date(2026, 11, 13, 20, 30, 0), NOW), '20:30');
-  assert.equal(nextChangeLabel(false, new Date(2026, 11, 14, 0, 0, 0), NOW), 'morgen 00:00');
-  assert.equal(nextChangeLabel(true, new Date(2020, 0, 1, 0, 0, 0), NOW), null);
-
+test('aquarium outlets are only a switch, and the pump fault stays on the tile', () => {
   const aquarium = buildAquarium({
     [AQUARIUM_OUTLETS[0].switchId]: ent(AQUARIUM_OUTLETS[0].switchId, 'on'),
-    [AQUARIUM_OUTLETS[0].powerId]: ent(AQUARIUM_OUTLETS[0].powerId, '1.9', { unit_of_measurement: 'W' }),
-    [AQUARIUM_OUTLETS[0].scheduleId]: ent(AQUARIUM_OUTLETS[0].scheduleId, 'on', { next_event: '2026-12-13 20:30:00+01:00' }),
     [AQUARIUM_OUTLETS[0].faultId]: ent(AQUARIUM_OUTLETS[0].faultId, 'on'),
     [AQUARIUM_OUTLETS[1].switchId]: ent(AQUARIUM_OUTLETS[1].switchId, 'unavailable'),
     [AQUARIUM_PUMP_FAULT]: ent(AQUARIUM_PUMP_FAULT, 'off'),
   });
+  assert.equal(aquarium.outlets[0].label, 'CO₂');
   assert.equal(aquarium.outlets[0].on, true);
-  assert.equal(aquarium.outlets[0].scheduleOn, true);
-  assert.equal(aquarium.outlets[0].powerText, '1.9 W');
-  assert.equal(aquarium.outlets[0].fault, true);
+  assert.equal(aquarium.outlets[1].label, 'Skimmer');
   assert.equal(aquarium.outlets[1].on, null);
   assert.equal(aquarium.pumpFault, false);
-  assert.equal(buildAquarium({}).outlets[0].powerText, null);
+  assert.equal(Object.hasOwn(aquarium.outlets[0], 'powerText'), false);
+  assert.equal(Object.hasOwn(aquarium.outlets[0], 'scheduleOn'), false);
+  assert.equal(buildAquarium({}).outlets[0].on, null);
+  assert.equal(buildAquarium({}).pumpFault, null);
 });
 
 test('air and the dishwasher survive disconnects', () => {

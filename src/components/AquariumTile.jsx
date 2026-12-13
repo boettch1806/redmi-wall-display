@@ -1,22 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Fish, Power } from 'lucide-react';
-import { useNow } from '../hooks/useNow.js';
-import { nextChangeLabel } from '../lib/aquarium.js';
 import { DASH } from '../lib/value.js';
 import { Modal } from './Modal.jsx';
 import { Panel } from './Panel.jsx';
 
-function Value({ label, value, tone = '' }) {
-  return (
-    <div className="min-w-0">
-      <div className="text-sm text-slate-400 whitespace-nowrap">{label}</div>
-      <div className={`text-lg font-semibold tabular-nums whitespace-nowrap ${tone}`}>{value}</div>
-    </div>
-  );
-}
-
 export function AquariumTile({ aquarium, invoke, canCall, className = '' }) {
-  const now = useNow();
   const [pending, setPending] = useState(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -46,14 +34,19 @@ export function AquariumTile({ aquarium, invoke, canCall, className = '' }) {
     }
   };
 
-  const pumpLabel = aquarium?.pumpFault === true ? 'Pumpe Störung' : aquarium?.pumpFault === false ? 'Pumpe ok' : `Pumpe ${DASH}`;
+  const pumpLabel =
+    aquarium?.pumpFault === true ? 'Pumpe Störung' : aquarium?.pumpFault === false ? 'Pumpe ok' : `Pumpe ${DASH}`;
 
   return (
     <Panel
       title="Aquarium"
       icon={Fish}
       className={className}
-      extra={<span className={`text-sm font-medium whitespace-nowrap ${aquarium?.pumpFault ? 'text-rose-200' : 'text-slate-400'}`}>{pumpLabel}</span>}
+      extra={
+        <span className={`text-sm font-medium whitespace-nowrap ${aquarium?.pumpFault ? 'text-rose-200' : 'text-slate-400'}`}>
+          {pumpLabel}
+        </span>
+      }
     >
       <div className="flex flex-col gap-3">
         {note ? (
@@ -62,19 +55,10 @@ export function AquariumTile({ aquarium, invoke, canCall, className = '' }) {
           </p>
         ) : null}
         {outlets.map((outlet) => {
-          const schedule = nextChangeLabel(outlet.scheduleOn, outlet.nextEvent, now);
-          const plan = outlet.scheduleOn == null ? DASH : outlet.scheduleOn ? 'Aktiv' : 'Pause';
-          const fault = outlet.fault == null ? DASH : outlet.fault ? 'Störung' : 'keine';
           const on = outlet.on === true;
           return (
-            <div key={outlet.id} className="rounded-2xl bg-black/20 px-4 py-3 flex items-center gap-4">
-              <div className="text-xl font-semibold w-24 shrink-0">{outlet.label}</div>
-              <div className="flex-1 grid grid-cols-4 gap-4 min-w-0">
-                <Value label="Leistung" value={outlet.powerText || DASH} />
-                <Value label="Zeitplan" value={plan} />
-                <Value label="Änderung" value={schedule || DASH} />
-                <Value label="Störung" value={fault} tone={outlet.fault ? 'text-rose-100' : ''} />
-              </div>
+            <div key={outlet.id} className="rounded-2xl bg-black/20 px-4 py-3 flex items-center justify-between gap-4">
+              <span className="text-xl font-semibold">{outlet.label}</span>
               <button
                 type="button"
                 disabled={!canCall || busy || outlet.on == null}
