@@ -22,7 +22,7 @@ import { buildAquarium, formatPower, nextChangeLabel } from '../src/lib/aquarium
 import { batteryShortName, buildAttention } from '../src/lib/attention.js';
 import { calendarRange, parseHaDate } from '../src/lib/datetime.js';
 import { applyDemoService, applyDemoTodo, demoEntities, demoTodos } from '../src/lib/demo.js';
-import { forecastFromService, frostRisk, selectDaily, selectHourly } from '../src/lib/forecast.js';
+import { everyNth, forecastFromService, frostRisk, precipLabel, selectDaily, selectHourly } from '../src/lib/forecast.js';
 import { buildMarket, marketTone, parseSignals } from '../src/lib/market.js';
 import { buildDashboardModel } from '../src/lib/model.js';
 import { buildNetwork } from '../src/lib/network.js';
@@ -155,6 +155,13 @@ test('forecast keeps the next hours and days and flags frost', () => {
   assert.equal(detailed[0].precipitationText, '1.2 mm');
   assert.equal(detailed[0].probability, 55);
   assert.equal(detailed[0].windText, '18 km/h SW');
+  assert.equal(precipLabel(detailed[0]), '1.2 mm');
+  assert.equal(precipLabel({ precipitation: 0, probability: 40 }), '40 %');
+  assert.equal(precipLabel({ precipitation: 0, probability: 0 }), null);
+  assert.deepEqual(
+    everyNth([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], 2),
+    [0, 2, 4, 6, 8, 10]
+  );
 
   const daily = selectDaily(
     [
@@ -180,8 +187,8 @@ test('aquarium formats power and the next schedule change', () => {
   assert.equal(formatPower(0), '0 W');
   assert.equal(formatPower(null), null);
   assert.equal(parseHaDate('2026-12-13 20:30:00+01:00').toISOString(), '2026-12-13T19:30:00.000Z');
-  assert.equal(nextChangeLabel(true, new Date(2026, 11, 13, 20, 30, 0), NOW), 'bis 20:30');
-  assert.equal(nextChangeLabel(false, new Date(2026, 11, 14, 0, 0, 0), NOW), 'ab morgen 00:00');
+  assert.equal(nextChangeLabel(true, new Date(2026, 11, 13, 20, 30, 0), NOW), '20:30');
+  assert.equal(nextChangeLabel(false, new Date(2026, 11, 14, 0, 0, 0), NOW), 'morgen 00:00');
   assert.equal(nextChangeLabel(true, new Date(2020, 0, 1, 0, 0, 0), NOW), null);
 
   const aquarium = buildAquarium({

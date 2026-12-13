@@ -1,10 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Fish } from 'lucide-react';
+import { Fish, Power } from 'lucide-react';
 import { useNow } from '../hooks/useNow.js';
 import { nextChangeLabel } from '../lib/aquarium.js';
 import { DASH } from '../lib/value.js';
 import { Modal } from './Modal.jsx';
 import { Panel } from './Panel.jsx';
+
+function Value({ label, value, tone = '' }) {
+  return (
+    <div className="min-w-0">
+      <div className="text-sm text-slate-400 whitespace-nowrap">{label}</div>
+      <div className={`text-lg font-semibold tabular-nums whitespace-nowrap ${tone}`}>{value}</div>
+    </div>
+  );
+}
 
 export function AquariumTile({ aquarium, invoke, canCall, className = '' }) {
   const now = useNow();
@@ -44,7 +53,7 @@ export function AquariumTile({ aquarium, invoke, canCall, className = '' }) {
       title="Aquarium"
       icon={Fish}
       className={className}
-      extra={<span className={`text-xs font-medium ${aquarium?.pumpFault ? 'text-rose-200' : 'text-slate-400'}`}>{pumpLabel}</span>}
+      extra={<span className={`text-sm font-medium whitespace-nowrap ${aquarium?.pumpFault ? 'text-rose-200' : 'text-slate-400'}`}>{pumpLabel}</span>}
     >
       <div className="flex flex-col gap-3">
         {note ? (
@@ -52,45 +61,37 @@ export function AquariumTile({ aquarium, invoke, canCall, className = '' }) {
             {note}
           </p>
         ) : null}
-        <div className="grid grid-cols-2 gap-3">
-          {outlets.map((outlet) => {
-            const schedule = nextChangeLabel(outlet.scheduleOn, outlet.nextEvent, now);
-            const stateLabel = outlet.on == null ? DASH : outlet.on ? 'An' : 'Aus';
-            const plan = outlet.scheduleOn == null ? DASH : outlet.scheduleOn ? 'Aktiv' : 'Pause';
-            const fault = outlet.fault == null ? DASH : outlet.fault ? 'Störung' : 'keine';
-            const rows = [
-              ['Schalter', stateLabel],
-              ['Leistung', outlet.powerText || DASH],
-              ['Zeitplan', plan],
-              ['Nächste Änderung', schedule || DASH],
-              ['Störung', fault],
-            ];
-            return (
-              <div key={outlet.id} className="rounded-2xl bg-black/20 px-4 py-3 min-w-0">
-                <div className="flex items-center justify-between gap-3 mb-2">
-                  <span className="text-lg font-semibold">{outlet.label}</span>
-                  <button
-                    type="button"
-                    disabled={!canCall || busy || outlet.on == null}
-                    onClick={() => setPending(outlet)}
-                    className="shrink-0 min-h-11 px-4 rounded-xl bg-white/10 hover:bg-white/15 text-sm font-semibold disabled:opacity-40"
-                    aria-label={`${outlet.label} ${outlet.on ? 'ausschalten' : 'einschalten'}`}
-                  >
-                    Schalten
-                  </button>
-                </div>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-                  {rows.map(([label, value]) => (
-                    <div key={label} className="contents">
-                      <dt className="text-slate-400">{label}</dt>
-                      <dd className={`text-right font-medium ${value === 'Störung' ? 'text-rose-100' : ''}`}>{value}</dd>
-                    </div>
-                  ))}
-                </dl>
+        {outlets.map((outlet) => {
+          const schedule = nextChangeLabel(outlet.scheduleOn, outlet.nextEvent, now);
+          const plan = outlet.scheduleOn == null ? DASH : outlet.scheduleOn ? 'Aktiv' : 'Pause';
+          const fault = outlet.fault == null ? DASH : outlet.fault ? 'Störung' : 'keine';
+          const on = outlet.on === true;
+          return (
+            <div key={outlet.id} className="rounded-2xl bg-black/20 px-4 py-3 flex items-center gap-4">
+              <div className="text-xl font-semibold w-24 shrink-0">{outlet.label}</div>
+              <div className="flex-1 grid grid-cols-4 gap-4 min-w-0">
+                <Value label="Leistung" value={outlet.powerText || DASH} />
+                <Value label="Zeitplan" value={plan} />
+                <Value label="Änderung" value={schedule || DASH} />
+                <Value label="Störung" value={fault} tone={outlet.fault ? 'text-rose-100' : ''} />
               </div>
-            );
-          })}
-        </div>
+              <button
+                type="button"
+                disabled={!canCall || busy || outlet.on == null}
+                onClick={() => setPending(outlet)}
+                aria-pressed={on}
+                aria-label={`${outlet.label} ${on ? 'ausschalten' : 'einschalten'}`}
+                className={`shrink-0 w-12 h-12 rounded-full inline-flex items-center justify-center border transition disabled:opacity-40 ${
+                  on
+                    ? 'bg-emerald-400/25 text-emerald-300 border-emerald-300/60'
+                    : 'bg-white/5 text-slate-500 border-white/15'
+                }`}
+              >
+                <Power className="w-6 h-6" aria-hidden="true" />
+              </button>
+            </div>
+          );
+        })}
       </div>
       {pending ? (
         <Modal

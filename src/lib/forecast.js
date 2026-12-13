@@ -47,6 +47,7 @@ export function selectHourly(forecast, now, limit = FORECAST_HOURS) {
       condition: entry?.condition || '',
       temperature: temp,
       probability: probability == null ? null : Math.round(probability),
+      precipitation: rain,
       precipitationText: formatPrecipitation(rain),
       windText: formatWind(wind, bearing),
     });
@@ -73,12 +74,28 @@ export function selectDaily(forecast, now, limit = FORECAST_DAYS) {
       high,
       low,
       frost: typeof low === 'number' && low <= 0,
+      precipitation: rain,
       precipitationText: formatPrecipitation(rain),
       windText: formatWind(wind, bearing),
     });
     if (rows.length >= limit) break;
   }
   return rows;
+}
+
+export function everyNth(rows, step = 2) {
+  const list = Array.isArray(rows) ? rows : [];
+  const n = Number(step);
+  if (!Number.isInteger(n) || n <= 1) return list;
+  return list.filter((_, index) => index % n === 0);
+}
+
+/** Millimetres when it is actually raining, otherwise a percent, otherwise nothing. */
+export function precipLabel(slot) {
+  if (!slot) return null;
+  if (typeof slot.precipitation === 'number' && slot.precipitation > 0) return formatPrecipitation(slot.precipitation);
+  if (typeof slot.probability === 'number' && slot.probability > 0) return `${slot.probability} %`;
+  return null;
 }
 
 export function frostRisk(hourly, daily) {
