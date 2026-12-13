@@ -10,7 +10,11 @@ function tempText(value) {
   return `${Math.round(value)}°`;
 }
 
-export function ForecastCard({ forecast, className = 'col-span-6' }) {
+function Detail({ children }) {
+  return <div className="text-[11px] leading-tight text-slate-400 tabular-nums truncate">{children || DASH}</div>;
+}
+
+export function ForecastCard({ forecast, className = '' }) {
   const now = useNow();
   const ready = forecast?.status === 'ready';
   const hourly = ready ? selectHourly(forecast.hourly, now) : [];
@@ -33,39 +37,41 @@ export function ForecastCard({ forecast, className = 'col-span-6' }) {
       {!ready ? (
         <p className="text-slate-400 text-sm">{DASH}</p>
       ) : (
-        <div className="flex flex-col gap-2">
-          <div
-            className="grid gap-1"
-            style={{ gridTemplateColumns: `repeat(${Math.max(hourly.length, 1)}, minmax(0, 1fr))` }}
-          >
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-6 gap-2">
             {hourly.length === 0 ? (
-              <p className="text-slate-400 text-sm">{DASH}</p>
+              <p className="text-slate-400 text-sm col-span-6">{DASH}</p>
             ) : (
               hourly.map((slot) => (
-                <div key={slot.key} className="text-center min-w-0">
+                <div key={slot.key} className="rounded-xl bg-black/20 px-1.5 py-2 text-center min-w-0">
                   <div className="text-xs text-slate-400 tabular-nums">{slot.hour}</div>
-                  <div className="flex justify-center my-0.5">
+                  <div className="flex items-center justify-center gap-1 my-1">
                     <WeatherIcon state={slot.condition} className="w-4 h-4" />
+                    <span className="text-sm font-semibold tabular-nums">{tempText(slot.temperature)}</span>
                   </div>
-                  <div className="text-sm font-semibold tabular-nums leading-none">{tempText(slot.temperature)}</div>
-                  {slot.probability != null && slot.probability >= 30 ? (
-                    <div className="text-[11px] text-sky-200 tabular-nums">{slot.probability}%</div>
-                  ) : null}
+                  <Detail>
+                    {slot.probability != null ? `${slot.probability}%` : DASH}
+                    {slot.precipitationText ? ` · ${slot.precipitationText}` : ''}
+                  </Detail>
+                  <Detail>{slot.windText}</Detail>
                 </div>
               ))
             )}
           </div>
-          <div className="grid grid-cols-5 gap-1">
+          <div className="grid grid-cols-7 gap-2">
             {daily.map((day) => (
-              <div key={day.key} className="text-center rounded-xl bg-black/20 px-1 py-1 min-w-0">
-                <div className="text-xs text-slate-300 truncate">{day.label}</div>
-                <div className="flex items-center justify-center gap-1 mt-0.5">
+              <div key={day.key} className="rounded-xl bg-black/20 px-1.5 py-2 text-center min-w-0">
+                <div className="text-xs font-medium text-slate-200 truncate">{day.label}</div>
+                <div className="text-[11px] text-slate-500 truncate">{day.dateLabel}</div>
+                <div className="flex justify-center my-1">
                   <WeatherIcon state={day.condition} className="w-4 h-4" />
-                  <span className="text-sm font-semibold tabular-nums">{tempText(day.high)}</span>
-                  <span className={`text-xs tabular-nums ${day.frost ? 'text-sky-200' : 'text-slate-400'}`}>
-                    {tempText(day.low)}
-                  </span>
                 </div>
+                <div className="text-sm font-semibold tabular-nums leading-none">{tempText(day.high)}</div>
+                <div className={`text-xs tabular-nums mt-1 ${day.frost ? 'text-sky-200' : 'text-slate-400'}`}>
+                  {tempText(day.low)}
+                </div>
+                <Detail>{day.precipitationText}</Detail>
+                <Detail>{day.windText}</Detail>
               </div>
             ))}
           </div>

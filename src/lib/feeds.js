@@ -1,5 +1,5 @@
 import { callService, isConnectionLost } from 'home-assistant-js-websocket';
-import { SHOPPING_LIST_ENTITY_ID, WASTE_CALENDAR_ENTITY_ID, WEATHER_ENTITY_ID } from '../constants.js';
+import { SHOPPING_LIST_ENTITY_ID, WASTE_CALENDAR_ENTITY_ID, WASTE_LOOKAHEAD_DAYS, WEATHER_ENTITY_ID } from '../constants.js';
 import { calendarRange, msUntilNextDay } from './datetime.js';
 import { forecastFromEvent, forecastFromService } from './forecast.js';
 import { itemsFromMessage } from './shopping.js';
@@ -81,7 +81,7 @@ export function attachFeeds(connection, handlers) {
   };
 
   const loadEvents = async () => {
-    const range = calendarRange(new Date());
+    const range = calendarRange(new Date(), WASTE_LOOKAHEAD_DAYS);
     const result = await callService(
       connection,
       'calendar',
@@ -102,7 +102,7 @@ export function attachFeeds(connection, handlers) {
       Promise.resolve(calendarStop()).catch(() => {});
       calendarStop = null;
     }
-    const range = calendarRange(new Date());
+    const range = calendarRange(new Date(), WASTE_LOOKAHEAD_DAYS);
     follow(
       connection.subscribeMessage(
         (event) => {

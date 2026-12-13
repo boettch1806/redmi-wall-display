@@ -57,8 +57,8 @@ export const VACUUM_SHORTCUTS = [
 export const QUICK_SCENE_LIMIT = 6;
 
 export const WEATHER_ENTITY_ID = 'weather.forecast_home_2';
-export const FORECAST_HOURS = 6;
-export const FORECAST_DAYS = 5;
+export const FORECAST_HOURS = 12;
+export const FORECAST_DAYS = 7;
 
 export const DOOR_ENTITY_ID = 'binary_sensor.aqara_door_and_window_sensor_tur';
 export const SMOKE_ENTITY_ID = 'binary_sensor.aqara_smart_smoke_detector_eu_rauch';
@@ -110,11 +110,30 @@ export const AQUARIUM_OUTLETS = [
 export const AQUARIUM_PUMP_FAULT = 'input_boolean.aquarium_pumpe_storung';
 
 export const AIR_ENTITIES = {
+  pm1: 'sensor.electrolux_luftreiniger_pm1',
   pm25: 'sensor.electrolux_luftreiniger_pm2_5',
+  pm10: 'sensor.electrolux_luftreiniger_pm10',
+  tvoc: 'sensor.electrolux_luftreiniger_tvoc',
   eco2: 'sensor.electrolux_luftreiniger_eco2',
+  temperature: 'sensor.electrolux_luftreiniger_temp',
+  humidity: 'sensor.electrolux_luftreiniger_humidity',
   filter: 'sensor.electrolux_luftreiniger_filterlife',
+  filterType: 'sensor.electrolux_luftreiniger_filtertype',
   dishwasher: 'sensor.electrolux_dishwasher_connectivitystate',
 };
+
+// Order is the Luftreiniger row. `text` readings keep the raw state instead of a number.
+export const AIR_SENSORS = [
+  { id: 'pm1', label: 'PM1', unit: 'μg/m³', digits: 0, tone: 'pm' },
+  { id: 'pm25', label: 'PM2.5', unit: 'μg/m³', digits: 0, tone: 'pm' },
+  { id: 'pm10', label: 'PM10', unit: 'μg/m³', digits: 0, tone: 'pm' },
+  { id: 'tvoc', label: 'TVOC', unit: 'ppb', digits: 0, tone: 'tvoc' },
+  { id: 'eco2', label: 'eCO₂', unit: 'ppm', digits: 0, tone: 'eco2' },
+  { id: 'temperature', label: 'Temperatur', unit: '°C', digits: 0 },
+  { id: 'humidity', label: 'Feuchte', unit: '%', digits: 0 },
+  { id: 'filter', label: 'Filter', unit: '%', digits: 0, tone: 'filter' },
+  { id: 'filterType', label: 'Filtertyp', text: true },
+];
 
 export const SHOPPING_LIST_ENTITY_ID = 'todo.einkaufsliste';
 
@@ -132,7 +151,7 @@ export const WASTE_SENSORS = {
   nextTypes: 'sensor.nachste_abfuhr_arten',
   tomorrow: 'sensor.abfuhr_morgen',
 };
-export const WASTE_LOOKAHEAD_DAYS = 7;
+export const WASTE_LOOKAHEAD_DAYS = 14;
 
 export const MARKET_ENTITIES = {
   btc: 'input_text.markt_btc_chf',

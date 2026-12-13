@@ -8,13 +8,11 @@ const VIEW = {
   neutral: 'bg-white/10 text-slate-200 border-white/10',
 };
 
-function Note({ label, text }) {
+function Field({ label, children }) {
   return (
-    <div className="min-w-0">
-      <div className="text-[11px] uppercase tracking-wide text-slate-500">{label}</div>
-      <div className="text-sm text-slate-100 truncate" title={text || ''}>
-        {show(text)}
-      </div>
+    <div className="rounded-2xl bg-black/20 px-4 py-3 min-w-0">
+      <div className="text-xs uppercase tracking-wider text-slate-500">{label}</div>
+      <div className="mt-1 text-base text-slate-100 leading-snug">{children}</div>
     </div>
   );
 }
@@ -24,42 +22,44 @@ export function MarketTile({ market, className = '' }) {
   const tone = market?.tone || 'neutral';
   return (
     <Panel title="Markt" icon={TrendingUp} className={className}>
-      <div className="flex items-end justify-between gap-2">
-        <div className="text-xs uppercase tracking-wider text-slate-400">BTC</div>
-        <div className="text-2xl font-semibold tabular-nums leading-none truncate">
-          {market?.btc ? `${market.btc} CHF` : DASH}
-        </div>
-      </div>
-      <div className="mt-3 flex items-center gap-3 min-w-0">
-        <span className={`shrink-0 text-sm font-semibold rounded-full border px-2.5 py-1 ${VIEW[tone] || VIEW.neutral}`}>
-          {market?.view || DASH}
-        </span>
-        {signals?.total ? (
-          <span className="inline-flex items-center gap-1" aria-label={`Signale ${signals.raw}`}>
-            {Array.from({ length: signals.total }, (_, index) => (
-              <span
-                key={index}
-                className={`w-2.5 h-2.5 rounded-full ${
-                  index < signals.filled
-                    ? tone === 'buy'
-                      ? 'bg-emerald-300'
-                      : tone === 'wait'
-                        ? 'bg-amber-300'
-                        : 'bg-slate-200'
-                    : 'bg-white/15'
-                }`}
-              />
-            ))}
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="BTC">
+          <span className="text-3xl font-semibold tabular-nums">{market?.btc ? `${market.btc} CHF` : DASH}</span>
+        </Field>
+        <Field label="Einschätzung">
+          <span className={`inline-flex text-base font-semibold rounded-full border px-3 py-1 ${VIEW[tone] || VIEW.neutral}`}>
+            {market?.view || DASH}
           </span>
-        ) : (
-          <span className="text-sm text-slate-400 truncate">{signals?.raw || DASH}</span>
-        )}
+        </Field>
+        <Field label="Signale">
+          {signals?.total ? (
+            <span className="inline-flex items-center gap-2" aria-label={`Signale ${signals.raw}`}>
+              <span className="inline-flex items-center gap-1.5">
+                {Array.from({ length: signals.total }, (_, index) => (
+                  <span
+                    key={index}
+                    className={`w-3 h-3 rounded-full ${
+                      index < signals.filled
+                        ? tone === 'buy'
+                          ? 'bg-emerald-300'
+                          : tone === 'wait'
+                            ? 'bg-amber-300'
+                            : 'bg-slate-200'
+                        : 'bg-white/15'
+                    }`}
+                  />
+                ))}
+              </span>
+              <span className="tabular-nums text-slate-300">{signals.raw}</span>
+            </span>
+          ) : (
+            show(signals?.raw)
+          )}
+        </Field>
+        <Field label="Stand">{show(market?.updated)}</Field>
+        <Field label="SpaceX">{show(market?.spacex)}</Field>
+        <Field label="Anthropic">{show(market?.anthropic)}</Field>
       </div>
-      <div className="mt-3 grid grid-cols-1 gap-2">
-        <Note label="SpaceX" text={market?.spacex} />
-        <Note label="Anthropic" text={market?.anthropic} />
-      </div>
-      <div className="mt-2 text-[11px] text-slate-500 truncate">{market?.updated || DASH}</div>
     </Panel>
   );
 }

@@ -75,7 +75,7 @@ export function ShoppingList({ shopping, invoke, canCall, className = '' }) {
       {shopping?.status === 'ready' && items.length === 0 ? (
         <p className="text-sm text-slate-400 mt-3">Nichts auf der Liste</p>
       ) : null}
-      <ul className="mt-2 space-y-1 flex-1 min-h-0 overflow-y-auto">
+      <ul className="mt-2 space-y-1">
         {items.map((item) => (
           <li key={item.uid}>
             <button
@@ -84,10 +84,10 @@ export function ShoppingList({ shopping, invoke, canCall, className = '' }) {
               aria-checked="false"
               disabled={!canCall || busy}
               onClick={() => complete(item)}
-              className="w-full min-h-11 flex items-center gap-3 text-left rounded-xl px-1 disabled:opacity-40"
+              className="w-full min-h-11 flex items-start gap-3 text-left rounded-xl px-1 py-2 disabled:opacity-40"
             >
-              <span className="w-6 h-6 rounded-md border border-white/30 shrink-0" aria-hidden="true" />
-              <span className="truncate text-sm">{item.summary}</span>
+              <span className="mt-0.5 w-6 h-6 rounded-md border border-white/30 shrink-0" aria-hidden="true" />
+              <span className="text-base leading-snug">{item.summary}</span>
             </button>
           </li>
         ))}

@@ -39,9 +39,10 @@ function dateKey(date) {
 
 function badgeFor(date, now) {
   const diff = dayDiff(date, now);
-  if (diff === 0) return { highlight: 'today', badge: 'Heute' };
-  if (diff === 1) return { highlight: 'tomorrow', badge: 'Morgen' };
-  return { highlight: null, badge: formatDay(date) };
+  const dateLabel = formatDay(date);
+  if (diff === 0) return { highlight: 'today', badge: 'Heute', dateLabel };
+  if (diff === 1) return { highlight: 'tomorrow', badge: 'Morgen', dateLabel };
+  return { highlight: null, badge: dateLabel, dateLabel };
 }
 
 function pushType(pickup, type) {
