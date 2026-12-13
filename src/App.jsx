@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Power, Settings } from 'lucide-react';
-import { QUICK_SCENE_LIMIT, readStoredConfig } from './constants.js';
+import { GUEST_MODE_ENTITY_ID, QUICK_SCENE_LIMIT, readStoredConfig } from './constants.js';
 import { AlarmTile } from './components/AlarmTile.jsx';
+import { AttentionStrip } from './components/AttentionStrip.jsx';
 import { ClimateCard } from './components/ClimateCard.jsx';
 import { Clock } from './components/Clock.jsx';
 import { ColorModal } from './components/ColorModal.jsx';
 import { GroupDrawer } from './components/GroupDrawer.jsx';
+import { CurrentBoard, HouseBoard } from './components/HouseBoard.jsx';
 import { LightCard } from './components/LightCard.jsx';
+import { PresenceCard } from './components/PresenceCard.jsx';
 import { SceneBrowser } from './components/SceneBrowser.jsx';
 import { ScenePanel } from './components/ScenePanel.jsx';
 import { SettingsModal } from './components/SettingsModal.jsx';
@@ -31,9 +34,26 @@ export default function App() {
   const [activeSonosId, setActiveSonosId] = useState(null);
   const [showGroup, setShowGroup] = useState(false);
   const [showScenes, setShowScenes] = useState(false);
+  const [page, setPage] = useState('home');
 
-  const { status, errorMsg, board, sonos, scenes, weather, alarm, climate, vacuum, call, invoke, readEntity } =
-    useHomeAssistant(haUrl, haToken);
+  const {
+    status,
+    errorMsg,
+    board,
+    sonos,
+    scenes,
+    weather,
+    alarm,
+    climate,
+    vacuum,
+    household,
+    forecast,
+    calendar,
+    shopping,
+    call,
+    invoke,
+    readEntity,
+  } = useHomeAssistant(haUrl, haToken);
   const { dimmed, night, guard, wake } = useIdleDim();
   const { pins, toggle: togglePin } = usePinnedScenes();
 
@@ -111,6 +131,11 @@ export default function App() {
     [call]
   );
 
+  const onToggleGuest = useCallback(
+    (on) => call('input_boolean', on ? 'turn_on' : 'turn_off', { entity_id: GUEST_MODE_ENTITY_ID }),
+    [call]
+  );
+
   const turnOffShown = () => {
     const ids = shownLightIds(shown);
     if (ids.length === 0) return;
@@ -138,9 +163,12 @@ export default function App() {
       active ? 'bg-white text-black' : 'bg-white/5 text-slate-200 hover:bg-white/10'
     }`;
 
+  const canCall = status === 'connected' || status === 'preview';
+
   return (
     <div className="h-screen w-screen bg-[#090a0f] text-white">
-      <div className="h-full w-full flex flex-col overflow-hidden p-4 gap-4">
+      <div className="h-full w-full flex flex-col overflow-hidden p-4 gap-3">
+        <AttentionStrip attention={household?.attention} />
         <div className="flex-1 flex gap-4 min-h-0">
           <aside className="w-[22.5rem] shrink-0 bg-white/[0.04] backdrop-blur-2xl border border-white/10 rounded-3xl p-5 flex flex-col min-h-0">
             <div className="min-h-0 overflow-y-auto flex-1 pr-1">
@@ -167,15 +195,24 @@ export default function App() {
               ) : null}
 
               <Clock />
-              <WeatherCard entity={weather} />
-              <ScenePanel
-                scenes={quickScenes}
-                onActivate={onActivateScene}
-                onUnpin={togglePin}
-                onBrowse={() => setShowScenes(true)}
+              <PresenceCard
+                presence={household?.presence}
+                haUrl={haUrl}
+                haToken={haToken}
+                canCall={canCall}
+                onToggleGuest={onToggleGuest}
               />
+              <WeatherCard entity={weather} />
+              <ScenePanel scenes={quickScenes} onActivate={onActivateScene} onUnpin={togglePin} />
             </div>
-            <div className="shrink-0 pt-3 mt-3 border-t border-white/5 space-y-3">
+            <div className="shrink-0 pt-3 mt-3 border-t border-white/5 space-y-2">
+              <button
+                type="button"
+                onClick={() => setShowScenes(true)}
+                className="w-full p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-sm font-semibold"
+              >
+                Alle Szenen
+              </button>
               <button
                 type="button"
                 onClick={turnOffShown}
@@ -192,12 +229,63 @@ export default function App() {
           </aside>
 
           <main className="flex-1 bg-white/[0.03] border border-white/10 rounded-3xl p-5 flex flex-col min-h-0 min-w-0">
+            <div className="shrink-0 flex gap-2 mb-3" role="tablist" aria-label="Ansicht">
+              <button
+                type="button"
+                role="tab"
+                id="tab-home"
+                aria-selected={page === 'home'}
+                aria-controls="panel-home"
+                onClick={() => setPage('home')}
+                className={chipClass(page === 'home')}
+              >
+                Zuhause
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="tab-house"
+                aria-selected={page === 'house'}
+                aria-controls="panel-house"
+                onClick={() => setPage('house')}
+                className={chipClass(page === 'house')}
+              >
+                Haus
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="tab-now"
+                aria-selected={page === 'now'}
+                aria-controls="panel-now"
+                onClick={() => setPage('now')}
+                className={chipClass(page === 'now')}
+              >
+                Aktuell
+              </button>
+            </div>
+            {page === 'house' ? (
+              <div role="tabpanel" id="panel-house" aria-labelledby="tab-house" className="flex-1 min-h-0 flex flex-col">
+                <HouseBoard
+                  household={household}
+                  forecast={forecast}
+                  calendar={calendar}
+                  invoke={invoke}
+                  canCall={canCall}
+                />
+              </div>
+            ) : page === 'now' ? (
+              <div role="tabpanel" id="panel-now" aria-labelledby="tab-now" className="flex-1 min-h-0 flex flex-col">
+                <CurrentBoard household={household} shopping={shopping} invoke={invoke} canCall={canCall} />
+              </div>
+            ) : (
+            <div role="tabpanel" id="panel-home" aria-labelledby="tab-home" className="flex-1 min-h-0 flex flex-col">
             <div className="shrink-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1.3fr)_minmax(22rem,26rem)] gap-4 mb-4">
               <AlarmTile
                 entity={alarm}
                 invoke={invoke}
                 readEntity={readEntity}
-                canCall={status === 'connected' || status === 'preview'}
+                canCall={canCall}
               />
               <div className="grid grid-cols-2 gap-4 min-w-0">
                 {climate.map((place) => (
@@ -209,7 +297,7 @@ export default function App() {
             <VacuumTile
               model={vacuum}
               invoke={invoke}
-              canCall={status === 'connected' || status === 'preview'}
+              canCall={canCall}
             />
             <div className="flex items-center justify-between shrink-0 gap-4">
               <div>
@@ -253,6 +341,8 @@ export default function App() {
               )}
             </div>
             </div>
+            </div>
+            )}
           </main>
         </div>
 
