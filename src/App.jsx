@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Power, Settings } from 'lucide-react';
-import { GUEST_MODE_ENTITY_ID, QUICK_SCENE_LIMIT, readStoredConfig } from './constants.js';
+import { GUEST_MODE_ENTITY_ID, QUICK_SCENE_LIMIT, VACATION_MODE_ENTITY_ID, readStoredConfig } from './constants.js';
 import { AlarmTile } from './components/AlarmTile.jsx';
 import { AttentionStrip } from './components/AttentionStrip.jsx';
 import { ClimateCard } from './components/ClimateCard.jsx';
@@ -133,6 +133,11 @@ export default function App() {
 
   const onToggleGuest = useCallback(
     (on) => call('input_boolean', on ? 'turn_on' : 'turn_off', { entity_id: GUEST_MODE_ENTITY_ID }),
+    [call]
+  );
+
+  const onToggleVacation = useCallback(
+    () => call('input_boolean', 'toggle', { entity_id: VACATION_MODE_ENTITY_ID }),
     [call]
   );
 
@@ -286,6 +291,8 @@ export default function App() {
                 invoke={invoke}
                 readEntity={readEntity}
                 canCall={canCall}
+                vacationMode={household?.vacationMode ?? null}
+                onToggleVacation={onToggleVacation}
               />
               <div className="grid grid-cols-2 gap-4 min-w-0">
                 {climate.map((place) => (

@@ -5,10 +5,20 @@ import { buildMarket } from './market.js';
 import { buildNetwork } from './network.js';
 import { buildNews } from './news.js';
 import { buildPresence } from './presence.js';
+import { VACATION_MODE_ENTITY_ID } from '../constants.js';
 import { readWasteHints } from './waste.js';
+
+/** Urlaub switch: true/false, or null when the helper is missing or unavailable. */
+export function readVacationMode(entityMap) {
+  const state = entityMap?.[VACATION_MODE_ENTITY_ID]?.state;
+  if (state === 'on') return true;
+  if (state === 'off') return false;
+  return null;
+}
 
 export function buildHousehold(entityMap) {
   return {
+    vacationMode: readVacationMode(entityMap),
     attention: buildAttention(entityMap),
     presence: buildPresence(entityMap),
     aquarium: buildAquarium(entityMap),

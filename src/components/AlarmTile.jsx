@@ -11,6 +11,7 @@ import {
   confirmAlarmCommand,
 } from '../lib/alarm.js';
 import { AlarmKeypad } from './AlarmKeypad.jsx';
+import { VacationToggle } from './VacationToggle.jsx';
 
 const CARD = {
   disarmed: 'border-emerald-400/30 bg-emerald-500/[0.08]',
@@ -56,7 +57,7 @@ function actionClass(actionId, tone) {
   return `${base} bg-white/10 text-white hover:bg-white/15`;
 }
 
-export function AlarmTile({ entity, invoke, readEntity, canCall }) {
+export function AlarmTile({ entity, invoke, readEntity, canCall, vacationMode = null, onToggleVacation }) {
   const [actionId, setActionId] = useState(null);
   const [feedback, setFeedback] = useState(null);
   const [pending, setPending] = useState(false);
@@ -155,6 +156,22 @@ export function AlarmTile({ entity, invoke, readEntity, canCall }) {
           <StateIcon tone={view.tone} />
         </div>
       </div>
+
+      {onToggleVacation ? (
+        <div className="flex items-center justify-between gap-2">
+          {vacationMode === true ? (
+            <div
+              className="min-w-0 flex items-center gap-2 text-sm font-medium rounded-xl px-2.5 py-1.5 text-sky-50 bg-sky-400/15 border border-sky-300/30"
+              role="status"
+            >
+              Urlaub: nachts 22–06 scharf
+            </div>
+          ) : (
+            <span aria-hidden="true" />
+          )}
+          <VacationToggle on={vacationMode} disabled={!canCall} onToggle={onToggleVacation} />
+        </div>
+      ) : null}
 
       {feedback ? (
         <div
