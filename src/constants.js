@@ -87,6 +87,7 @@ export const PEOPLE = [
 ];
 export const ANYONE_HOME_ENTITY_ID = 'binary_sensor.jemand_zuhause';
 export const GUEST_MODE_ENTITY_ID = 'input_boolean.besuch';
+export const VACATION_MODE_ENTITY_ID = 'input_boolean.urlaub';
 export const GUEST_DEVICE_ENTITY_ID = 'sensor.besuch_gaeste_geraete';
 
 export const AQUARIUM_OUTLETS = [
