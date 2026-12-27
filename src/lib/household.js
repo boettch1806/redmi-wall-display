@@ -5,6 +5,7 @@ import { buildMarket } from './market.js';
 import { buildNetwork } from './network.js';
 import { buildNews } from './news.js';
 import { buildPresence } from './presence.js';
+import { buildVehicles } from './vehicles.js';
 import { VACATION_MODE_ENTITY_ID } from '../constants.js';
 import { readWasteHints } from './waste.js';
 
@@ -27,6 +28,7 @@ export function buildHousehold(entityMap) {
     wasteHints: readWasteHints(entityMap),
     market: buildMarket(entityMap),
     news: buildNews(entityMap),
+    vehicles: buildVehicles(entityMap),
   };
 }
 

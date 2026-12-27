@@ -157,7 +157,65 @@ export const MARKET_ENTITIES = {
   spacex: 'input_text.markt_spacex',
   anthropic: 'input_text.markt_anthropic',
   updated: 'input_text.markt_stand',
+  cryptoScan: 'input_text.markt_krypto_scan',
 };
+
+// Relative Home Assistant dashboard paths. The live HA origin comes from the
+// tablet settings, never from this repository.
+export const FAHRTENBUCH_PATHS = {
+  x6: '/fahrten-buch/fahrten',
+  mini: '/fahrten-buch/mini',
+};
+
+export const VEHICLES = [
+  {
+    id: 'x6',
+    label: 'BMW X6',
+    name: 'X6 xDrive30d M Sport',
+    kind: 'fuel',
+    tracker: 'device_tracker.wba11ey0109z79975',
+    tripActive: 'binary_sensor.wba11ey0109z79975_fahrt_aktiv',
+    odometer: 'sensor.wba11ey0109z79975_kilometerstand',
+    monthKm: 'sensor.wba11ey0109z79975_fahrstrecke_dieser_monat',
+    lastTrip: 'sensor.wba11ey0109z79975_zeitpunkt_der_letzten_fahrt',
+    fuel: 'sensor.wba11ey0109z79975_tankfullstand_in',
+    range: 'sensor.wba11ey0109z79975_zuletzt_gesendete_restreichweite',
+    doors: 'sensor.wba11ey0109z79975_status_der_turen',
+    logbookPath: FAHRTENBUCH_PATHS.x6,
+    lease: {
+      start: '2025-05-01',
+      end: '2029-04-30',
+      startKm: 0,
+      kmPerYear: 15000,
+      totalKm: 60000,
+      months: 48,
+    },
+  },
+  {
+    id: 'mini',
+    label: 'MINI Cooper SE',
+    name: 'Cooper SE',
+    kind: 'electric',
+    tracker: 'device_tracker.wmw21gc07rta55096',
+    tripActive: 'binary_sensor.wmw21gc07rta55096_fahrt_aktiv',
+    odometer: 'sensor.wmw21gc07rta55096_kilometerstand',
+    monthKm: 'sensor.wmw21gc07rta55096_fahrstrecke_dieser_monat',
+    lastTrip: 'sensor.wmw21gc07rta55096_zeitpunkt_der_letzten_fahrt',
+    battery: 'sensor.wmw21gc07rta55096_ladestatus_der_hochvoltbatterie',
+    range: 'sensor.wmw21gc07rta55096_verbleibende_elektrische_reichweite_in_km',
+    charging: 'sensor.wmw21gc07rta55096_ladestatus',
+    doors: 'sensor.wmw21gc07rta55096_status_der_turen',
+    logbookPath: FAHRTENBUCH_PATHS.mini,
+    lease: {
+      start: '2026-02-01',
+      end: '2030-01-31',
+      startKm: 0,
+      kmPerYear: 10000,
+      totalKm: 40000,
+      months: 48,
+    },
+  },
+];
 
 export const NEWS_ENTITIES = [
   'input_text.news_1',

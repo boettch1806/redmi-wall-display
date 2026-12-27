@@ -9,6 +9,7 @@ import {
   DOOR_ENTITY_ID,
   MARKET_ENTITIES,
   NEWS_ENTITIES,
+  VEHICLES,
   PEOPLE,
   SMOKE_ENTITY_ID,
   UNIFI_DEVICES,
@@ -23,7 +24,15 @@ import { batteryShortName, buildAttention } from '../src/lib/attention.js';
 import { calendarRange, parseHaDate } from '../src/lib/datetime.js';
 import { applyDemoService, applyDemoTodo, demoEntities, demoTodos } from '../src/lib/demo.js';
 import { everyNth, forecastFromService, frostRisk, precipLabel, selectDaily, selectHourly } from '../src/lib/forecast.js';
-import { buildMarket, marketTone, parseSignals } from '../src/lib/market.js';
+import { buildMarket, cryptoScanTone, marketTone, parseCryptoScan, parseSignals } from '../src/lib/market.js';
+import {
+  buildVehicles,
+  doorView,
+  formatTripTime,
+  haDashboardUrl,
+  leaseStatus,
+  vehiclePlace,
+} from '../src/lib/vehicles.js';
 import { buildDashboardModel } from '../src/lib/model.js';
 import { buildNetwork } from '../src/lib/network.js';
 import { buildNews, parseNewsItem, visibleNews } from '../src/lib/news.js';
@@ -315,13 +324,29 @@ test('market and news parse the helper text and skip dashes', () => {
     [MARKET_ENTITIES.spacex]: ent(MARKET_ENTITIES.spacex, '–'),
     [MARKET_ENTITIES.anthropic]: ent(MARKET_ENTITIES.anthropic, 'unavailable'),
     [MARKET_ENTITIES.updated]: ent(MARKET_ENTITIES.updated, 'Abend'),
+    [MARKET_ENTITIES.cryptoScan]: ent(
+      MARKET_ENTITIES.cryptoScan,
+      'BTC-Regime bullisch · ETH NEAR GATE (-4.3%, RS +12.4%) · BTC/SOL/XRP Stay out'
+    ),
   });
   assert.equal(market.btc, "78'450");
   assert.equal(market.tone, 'buy');
   assert.equal(market.signals.filled, 1);
   assert.equal(market.spacex, null);
   assert.equal(market.anthropic, null);
+  assert.equal(market.cryptoScan.tone, 'near');
+  assert.equal(market.cryptoScan.parts.some((part) => part.text === 'NEAR GATE' && part.tone === 'near'), true);
   assert.equal(buildMarket({}).btc, null);
+  assert.equal(buildMarket({}).cryptoScan, null);
+  assert.equal(parseCryptoScan(null), null);
+  assert.equal(cryptoScanTone('BTC/SOL/XRP Stay out'), 'neutral');
+  assert.equal(cryptoScanTone('ETH GATE OPEN'), 'buy');
+  assert.equal(cryptoScanTone('SOL STRONG BUY'), 'buy');
+  assert.equal(
+    buildMarket({ [MARKET_ENTITIES.cryptoScan]: ent(MARKET_ENTITIES.cryptoScan, 'unavailable') }).cryptoScan,
+    null
+  );
+  assert.equal(buildMarket({ [MARKET_ENTITIES.cryptoScan]: ent(MARKET_ENTITIES.cryptoScan, '–') }).cryptoScan, null);
 
   const split = parseNewsItem('FT · 13.12. 17:50 · Serbia steps up security · factory blasts');
   assert.equal(split.source, 'FT');
@@ -355,6 +380,10 @@ test('the dashboard model prefers the forecast entity and builds the household s
   const demo = buildDashboardModel(demoEntities());
   assert.equal(demo.household.attention.chips.some((chip) => chip.id === 'batteries'), true);
   assert.equal(demo.household.market.view, 'Abwarten');
+  assert.equal(demo.household.market.cryptoScan.tone, 'near');
+  assert.equal(demo.household.vehicles.length, 2);
+  assert.equal(demo.household.vehicles[0].place, 'Zuhause');
+  assert.equal(demo.household.vehicles[0].odometerText, "18'050 km");
   assert.equal(demo.household.news.length, 8);
   assert.equal(demo.household.air.readings.find((reading) => reading.id === 'tvoc').text.includes('488'), true);
   const entities = demoEntities();
@@ -362,4 +391,50 @@ test('the dashboard model prefers the forecast entity and builds the household s
   applyDemoService(entities, 'switch', 'turn_off', { entity_id: AQUARIUM_OUTLETS[0].switchId });
   assert.equal(entities['input_boolean.besuch'].state, 'on');
   assert.equal(entities[AQUARIUM_OUTLETS[0].switchId].state, 'off');
+});
+
+test('fahrtenbuch formats cars, last trips, and the leasing plan', () => {
+  assert.equal(vehiclePlace('home'), 'Zuhause');
+  assert.equal(vehiclePlace('Arbeit'), 'Arbeit');
+  assert.equal(vehiclePlace('not_home'), 'Abwesend');
+  assert.equal(formatTripTime('2026-12-26T19:43:27+00:00'), '26.12. 20:43');
+  assert.equal(doorView('secured').ok, true);
+  assert.equal(doorView('unlocked').label, 'Unverschlossen');
+  assert.equal(haDashboardUrl('https://ha.example/', '/fahrten-buch/fahrten'), 'https://ha.example/fahrten-buch/fahrten');
+  assert.equal(haDashboardUrl('', '/fahrten-buch/mini'), null);
+  assert.equal(haDashboardUrl('https://ha.example', 'fahrten-buch/mini'), null);
+
+  const now = new Date('2026-12-27T12:00:00+01:00');
+  const x6 = leaseStatus(VEHICLES[0].lease, 18050, now);
+  assert.equal(x6.tone, 'ok');
+  assert.match(x6.label, /unter Plan/);
+  const over = leaseStatus(VEHICLES[0].lease, 40000, now);
+  assert.equal(over.tone, 'warn');
+  assert.match(over.label, /über Plan/);
+
+  const cars = buildVehicles({
+    [VEHICLES[0].tracker]: ent(VEHICLES[0].tracker, 'home'),
+    [VEHICLES[0].tripActive]: ent(VEHICLES[0].tripActive, 'on'),
+    [VEHICLES[0].odometer]: ent(VEHICLES[0].odometer, '18050'),
+    [VEHICLES[0].monthKm]: ent(VEHICLES[0].monthKm, '661.0'),
+    [VEHICLES[0].lastTrip]: ent(VEHICLES[0].lastTrip, '2026-12-26T19:43:27+00:00'),
+    [VEHICLES[0].fuel]: ent(VEHICLES[0].fuel, '22'),
+    [VEHICLES[0].range]: ent(VEHICLES[0].range, '173'),
+    [VEHICLES[0].doors]: ent(VEHICLES[0].doors, 'secured'),
+    [VEHICLES[1].tracker]: ent(VEHICLES[1].tracker, 'Arbeit'),
+    [VEHICLES[1].battery]: ent(VEHICLES[1].battery, '83'),
+    [VEHICLES[1].range]: ent(VEHICLES[1].range, '256'),
+    [VEHICLES[1].charging]: ent(VEHICLES[1].charging, 'chargingactive'),
+    [VEHICLES[1].doors]: ent(VEHICLES[1].doors, 'locked'),
+    [VEHICLES[1].odometer]: ent(VEHICLES[1].odometer, 'unavailable'),
+  });
+  assert.equal(cars[0].driving, true);
+  assert.equal(cars[0].monthText, '661 km');
+  assert.equal(cars[0].fuelText, '22 %');
+  assert.equal(cars[0].rangeText, '173 km');
+  assert.equal(cars[1].place, 'Arbeit');
+  assert.equal(cars[1].charging.active, true);
+  assert.equal(cars[1].charging.label, 'Lädt');
+  assert.equal(cars[1].odometerText, null);
+  assert.equal(cars[1].batteryText, '83 %');
 });
