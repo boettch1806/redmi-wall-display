@@ -277,6 +277,7 @@ export default function App() {
                   calendar={calendar}
                   invoke={invoke}
                   canCall={canCall}
+                  haUrl={haUrl}
                 />
               </div>
             ) : page === 'now' ? (

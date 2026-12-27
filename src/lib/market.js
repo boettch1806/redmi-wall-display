@@ -20,6 +20,44 @@ export function parseSignals(text) {
   return { raw: `${filled}/${total}`, filled, total };
 }
 
+const CRYPTO_SIGNAL = /\b(STRONG BUY|GATE OPEN|NEAR GATE)\b/gi;
+
+export function cryptoScanTone(text) {
+  const value = String(text || '');
+  if (/\bSTRONG BUY\b/i.test(value) || /\bGATE OPEN\b/i.test(value)) return 'buy';
+  if (/\bNEAR GATE\b/i.test(value)) return 'near';
+  return 'neutral';
+}
+
+export function cryptoScanParts(text) {
+  const source = String(text || '');
+  if (!source) return [];
+  const parts = [];
+  const pattern = new RegExp(CRYPTO_SIGNAL.source, CRYPTO_SIGNAL.flags);
+  let last = 0;
+  let match = pattern.exec(source);
+  while (match) {
+    if (match.index > last) parts.push({ text: source.slice(last, match.index), tone: 'plain' });
+    const key = match[1].toUpperCase();
+    parts.push({ text: match[1], tone: key === 'NEAR GATE' ? 'near' : 'buy' });
+    last = match.index + match[1].length;
+    match = pattern.exec(source);
+  }
+  if (last < source.length) parts.push({ text: source.slice(last), tone: 'plain' });
+  return parts;
+}
+
+export function parseCryptoScan(text) {
+  if (!text) return null;
+  const raw = String(text).trim();
+  if (!raw) return null;
+  return {
+    raw,
+    tone: cryptoScanTone(raw),
+    parts: cryptoScanParts(raw),
+  };
+}
+
 export function buildMarket(entityMap) {
   const map = entityMap || {};
   const view = readText(map[MARKET_ENTITIES.view]);
@@ -32,5 +70,6 @@ export function buildMarket(entityMap) {
     spacex: readText(map[MARKET_ENTITIES.spacex]),
     anthropic: readText(map[MARKET_ENTITIES.anthropic]),
     updated: readText(map[MARKET_ENTITIES.updated]),
+    cryptoScan: parseCryptoScan(readText(map[MARKET_ENTITIES.cryptoScan])),
   };
 }

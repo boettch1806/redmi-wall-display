@@ -8,6 +8,12 @@ const VIEW = {
   neutral: 'bg-white/10 text-slate-200 border-white/10',
 };
 
+const SCAN = {
+  buy: 'bg-emerald-400/10 border-emerald-300/30 text-slate-100',
+  near: 'bg-amber-400/10 border-amber-300/30 text-slate-100',
+  neutral: 'bg-black/20 border-white/10 text-slate-100',
+};
+
 function Field({ label, children }) {
   return (
     <div className="rounded-2xl bg-black/20 px-4 py-3 min-w-0">
@@ -20,6 +26,7 @@ function Field({ label, children }) {
 export function MarketTile({ market, className = '' }) {
   const signals = market?.signals;
   const tone = market?.tone || 'neutral';
+  const scan = market?.cryptoScan;
   return (
     <Panel title="Markt" icon={TrendingUp} className={className}>
       <div className="grid grid-cols-2 gap-3">
@@ -60,6 +67,27 @@ export function MarketTile({ market, className = '' }) {
         <Field label="SpaceX">{show(market?.spacex)}</Field>
         <Field label="Anthropic">{show(market?.anthropic)}</Field>
       </div>
+      {scan ? (
+        <div className={`mt-3 rounded-2xl border px-4 py-3 min-w-0 ${SCAN[scan.tone] || SCAN.neutral}`}>
+          <div className="text-xs uppercase tracking-wider text-slate-500">Krypto-Scan</div>
+          <p className="mt-1 text-sm leading-snug">
+            {(scan.parts || []).map((part, index) => (
+              <span
+                key={`${part.tone}-${index}`}
+                className={
+                  part.tone === 'buy'
+                    ? 'font-semibold text-emerald-200'
+                    : part.tone === 'near'
+                      ? 'font-semibold text-amber-200'
+                      : undefined
+                }
+              >
+                {part.text}
+              </span>
+            ))}
+          </p>
+        </div>
+      ) : null}
     </Panel>
   );
 }
